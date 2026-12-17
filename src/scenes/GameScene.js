@@ -44,7 +44,8 @@ export default class GameScene extends Phaser.Scene {
     this.scene.launch('HudScene', {
       parsedLevel: this.parsedLevel,
       maxChapters: this.chapterManager.maxChapters,
-      emitter: this.hudEmitter
+      emitter: this.hudEmitter,
+      inputController: this.inputController
     });
 
     this.accumulator = 0;
@@ -69,9 +70,59 @@ export default class GameScene extends Phaser.Scene {
       this.input.keyboard.on('keydown', this._onAnyGesture);
     }
 
+    this._onVisibilityPause = () => {
+      this.accumulator = 0;
+      if (this.inputController) {
+        this.inputController.clearEdges();
+        this.inputController.releaseAllTouch();
+      }
+      if (!this.transitioning && !this.scene.isPaused('GameScene') && !this.scene.isActive('PauseScene')) {
+        this._openPauseMenu();
+      }
+    };
+
+    this.game.events.on(Phaser.Core.Events.HIDDEN, this._onVisibilityPause);
+    this.game.events.on(Phaser.Core.Events.BLUR, this._onVisibilityPause);
+
+    this._onDocumentVisibility = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        this._onVisibilityPause();
+      } else {
+        this.accumulator = 0;
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this._onDocumentVisibility);
+    }
+
     this._emitChapterStartEffects(false);
     this._syncVisuals(0);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
+  }
+
+  _openPauseMenu() {
+    if (this.transitioning || this.scene.isActive('PauseScene')) return;
+    this.accumulator = 0;
+    this.inputController.clearEdges();
+    this.inputController.releaseAllTouch();
+    this.scene.pause('GameScene');
+    if (this.scene.isActive('HudScene')) {
+      this.scene.pause('HudScene');
+    }
+    this.scene.launch('PauseScene', {
+      levelIndex: this.levelIndex,
+      onResume: () => {
+        this.accumulator = 0;
+        if (this.inputController) {
+          this.inputController.clearEdges();
+          this.inputController.releaseAllTouch();
+        }
+      },
+      onReduceEffects: (val) => {
+        if (this.effects) this.effects.setReduceEffects(val);
+        if (this.parallax) this.parallax.setReduceEffects(val);
+      }
+    });
   }
 
   _emitChapterStartEffects(playSound = true) {
@@ -147,6 +198,11 @@ export default class GameScene extends Phaser.Scene {
   update(_time, delta) {
     const clampedDelta = Math.min(delta, MAX_DELTA_MS);
     const meta = this.inputController.consumeMetaEdges();
+    if (meta.pause) {
+      audioSynth.play('ui_click');
+      this._openPauseMenu();
+      return;
+    }
     if (meta.hint) {
       audioSynth.play('ui_click');
       this.hudEmitter.emit('hud:toggleHint');
@@ -266,6 +322,12 @@ export default class GameScene extends Phaser.Scene {
   }
 
   cleanup() {
+    this.game.events.off(Phaser.Core.Events.HIDDEN, this._onVisibilityPause);
+    this.game.events.off(Phaser.Core.Events.BLUR, this._onVisibilityPause);
+    if (typeof document !== 'undefined' && this._onDocumentVisibility) {
+      document.removeEventListener('visibilitychange', this._onDocumentVisibility);
+      this._onDocumentVisibility = null;
+    }
     this.input.off('pointerdown', this._onAnyGesture);
     if (this.input.keyboard && this._onAnyGesture) {
       this.input.keyboard.off('keydown', this._onAnyGesture);
@@ -273,6 +335,9 @@ export default class GameScene extends Phaser.Scene {
     if (this.winDelayTimer) {
       this.winDelayTimer.remove(false);
       this.winDelayTimer = null;
+    }
+    if (this.scene.isActive('PauseScene')) {
+      this.scene.stop('PauseScene');
     }
     if (this.scene.isActive('HudScene')) {
       this.scene.stop('HudScene');

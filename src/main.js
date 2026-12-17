@@ -21,6 +21,9 @@ const config = {
   pixelArt: true,
   roundPixels: true,
   antialias: false,
+  input: {
+    activePointers: 4
+  },
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
@@ -41,5 +44,15 @@ const config = {
 };
 
 const game = new Phaser.Game(config);
+
+if (typeof window !== 'undefined') {
+  const refreshScale = () => {
+    if (game && game.scale) {
+      game.scale.refresh();
+    }
+  };
+  window.addEventListener('resize', refreshScale);
+  window.addEventListener('orientationchange', refreshScale);
+}
 
 export default game;
