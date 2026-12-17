@@ -161,6 +161,11 @@ export class Simulation {
 
     this.echoes = [];
     this.echoPoses = [];
+    this.echoPrevX = new Float32Array(8);
+    this.echoPrevY = new Float32Array(8);
+    this.ridingEchoIndex = -1;
+    this.landedOnEcho = false;
+    this.carriedByEcho = false;
     this.actorBoxes = [
       { x: this.hero.x, y: this.hero.y, w: PHYSICS.playerBox.w, h: PHYSICS.playerBox.h }
     ];
@@ -172,6 +177,8 @@ export class Simulation {
     this.lastTickEvents = {
       jumped: false,
       landed: false,
+      landedOnEcho: false,
+      carriedByEcho: false,
       platesTurnedOn: false,
       platesTurnedOff: false,
       padsFired: false,
@@ -190,6 +197,9 @@ export class Simulation {
     this.echoes = echoes;
     this.tickCount = 0;
     this.status = 'running';
+    this.ridingEchoIndex = -1;
+    this.landedOnEcho = false;
+    this.carriedByEcho = false;
     this.recording.clear();
 
     this.platePressed.fill(0);
@@ -217,12 +227,19 @@ export class Simulation {
       this.echoPoses.push({ x: 0, y: 0, facing: 1, animState: 0 });
       this.actorBoxes.push({ x: 0, y: 0, w: PHYSICS.playerBox.w, h: PHYSICS.playerBox.h });
     }
+    if (this.echoPrevX.length < echoes.length) {
+      const cap = echoes.length;
+      this.echoPrevX = new Float32Array(cap);
+      this.echoPrevY = new Float32Array(cap);
+    }
     this.actorCount = 1 + echoes.length;
 
     for (let i = 0; i < echoes.length; i++) {
       const pose = echoes[i].poseAt(0, this.echoPoses[i]);
       this.actorBoxes[1 + i].x = pose.x;
       this.actorBoxes[1 + i].y = pose.y;
+      this.echoPrevX[i] = pose.x;
+      this.echoPrevY[i] = pose.y;
     }
 
     evaluateWorldTriggersAndDoors(
@@ -242,11 +259,15 @@ export class Simulation {
     const ev = this.lastTickEvents;
     ev.jumped = false;
     ev.landed = false;
+    ev.landedOnEcho = false;
+    ev.carriedByEcho = false;
     ev.platesTurnedOn = false;
     ev.platesTurnedOff = false;
     ev.padsFired = false;
     ev.doorsOpened = false;
     ev.doorsClosed = false;
+    this.landedOnEcho = false;
+    this.carriedByEcho = false;
   }
 
   _snapshotPrevWorldFlags() {
@@ -289,10 +310,132 @@ export class Simulation {
     return false;
   }
 
+  _overlapsSolidTile(x, y, w, h) {
+    const minCol = Math.floor(x / TILE_SIZE);
+    const maxCol = Math.ceil((x + w) / TILE_SIZE) - 1;
+    const minRow = Math.floor(y / TILE_SIZE);
+    const maxRow = Math.ceil((y + h) / TILE_SIZE) - 1;
+    for (let row = minRow; row <= maxRow; row++) {
+      for (let col = minCol; col <= maxCol; col++) {
+        if (this._isTileSolid(col, row)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  _carryHeroOnEcho() {
+    const idx = this.ridingEchoIndex;
+    if (!this.level.echoPlatforms || idx < 0 || idx >= this.echoes.length) {
+      return;
+    }
+
+    const hero = this.hero;
+    const w = hero.w;
+    const h = hero.h;
+    const pose = this.echoPoses[idx];
+    const dx = pose.x - this.echoPrevX[idx];
+    const dy = pose.y - this.echoPrevY[idx];
+
+    if (dx !== 0) {
+      hero.x += dx;
+      const minCol = Math.floor(hero.x / TILE_SIZE);
+      const maxCol = Math.ceil((hero.x + w) / TILE_SIZE) - 1;
+      const minRow = Math.floor(hero.y / TILE_SIZE);
+      const maxRow = Math.ceil((hero.y + h) / TILE_SIZE) - 1;
+
+      if (dx > 0) {
+        let hitCol = GRID_COLS + 1;
+        for (let row = minRow; row <= maxRow; row++) {
+          for (let col = minCol; col <= maxCol; col++) {
+            if (this._isTileSolid(col, row) && col < hitCol) {
+              hitCol = col;
+              break;
+            }
+          }
+        }
+        if (hitCol <= maxCol) {
+          hero.x = hitCol * TILE_SIZE - w;
+        }
+      } else {
+        let hitCol = -2;
+        for (let row = minRow; row <= maxRow; row++) {
+          for (let col = maxCol; col >= minCol; col--) {
+            if (this._isTileSolid(col, row) && col > hitCol) {
+              hitCol = col;
+              break;
+            }
+          }
+        }
+        if (hitCol >= minCol) {
+          hero.x = (hitCol + 1) * TILE_SIZE;
+        }
+      }
+    }
+
+    let crushedAtCeiling = false;
+    if (dy !== 0) {
+      hero.y += dy;
+      const minCol = Math.floor(hero.x / TILE_SIZE);
+      const maxCol = Math.ceil((hero.x + w) / TILE_SIZE) - 1;
+      const minRow = Math.floor(hero.y / TILE_SIZE);
+      const maxRow = Math.ceil((hero.y + h) / TILE_SIZE) - 1;
+
+      if (dy > 0) {
+        let hitRow = GRID_ROWS + 1;
+        for (let row = minRow; row <= maxRow; row++) {
+          for (let col = minCol; col <= maxCol; col++) {
+            if (this._isTileSolid(col, row)) {
+              hitRow = row;
+              break;
+            }
+          }
+          if (hitRow <= maxRow) break;
+        }
+        if (hitRow <= maxRow) {
+          hero.y = hitRow * TILE_SIZE - h;
+        }
+      } else {
+        let hitRow = -2;
+        for (let row = maxRow; row >= minRow; row--) {
+          for (let col = minCol; col <= maxCol; col++) {
+            if (this._isTileSolid(col, row)) {
+              hitRow = row;
+              break;
+            }
+          }
+          if (hitRow >= minRow) break;
+        }
+        if (hitRow >= minRow) {
+          hero.y = (hitRow + 1) * TILE_SIZE;
+          crushedAtCeiling = true;
+        }
+      }
+    }
+
+    const stillHoriz = hero.x + w > pose.x && hero.x < pose.x + w;
+    const stillVert = Math.abs(hero.y + h - pose.y) <= 2;
+
+    if (crushedAtCeiling || !stillHoriz || !stillVert) {
+      this.ridingEchoIndex = -1;
+      return;
+    }
+
+    if (dx !== 0 || dy !== 0) {
+      this.carriedByEcho = true;
+      this.lastTickEvents.carriedByEcho = true;
+    }
+    hero.grounded = true;
+  }
+
   _updateHeroPhysics(heldLeft, heldRight, heldJump, pressedJump) {
     const hero = this.hero;
     const w = hero.w;
     const h = hero.h;
+    const carriedIdx = this.ridingEchoIndex;
+    const wasRiding = carriedIdx >= 0;
+    const prevBottom = hero.y + h;
 
     const dir = (heldRight ? 1 : 0) - (heldLeft ? 1 : 0);
     if (dir !== 0) {
@@ -322,6 +465,7 @@ export class Simulation {
       hero.grounded = false;
       hero.coyoteTimer = 0;
       hero.jumpBufferTimer = 0;
+      this.ridingEchoIndex = -1;
       this.lastTickEvents.jumped = true;
     }
 
@@ -376,6 +520,7 @@ export class Simulation {
     const maxCol = Math.ceil((hero.x + w) / TILE_SIZE) - 1;
     const minRow = Math.floor(hero.y / TILE_SIZE);
     const maxRow = Math.ceil((hero.y + h) / TILE_SIZE) - 1;
+    let solidFloorHit = false;
 
     if (hero.vy > 0) {
       let hitRow = GRID_ROWS + 1;
@@ -392,6 +537,7 @@ export class Simulation {
         hero.y = hitRow * TILE_SIZE - h;
         hero.vy = 0;
         hero.grounded = true;
+        solidFloorHit = true;
       }
     } else if (hero.vy < 0) {
       let hitRow = -2;
@@ -409,6 +555,42 @@ export class Simulation {
         hero.vy = 0;
       }
     }
+
+    let nextRiding = -1;
+    if (this.level.echoPlatforms && hero.vy >= 0 && !this.lastTickEvents.jumped) {
+      let bestY = Infinity;
+      for (let i = 0; i < this.echoes.length; i++) {
+        const e = this.echoPoses[i];
+        if (!(hero.x + w > e.x && hero.x < e.x + w)) {
+          continue;
+        }
+        const crossingLimit = i === carriedIdx ? Math.max(this.echoPrevY[i], e.y) + 6 : this.echoPrevY[i] + 6;
+        if (!(prevBottom <= crossingLimit && hero.y + h >= e.y)) {
+          continue;
+        }
+        if (solidFloorHit && hero.y + h < e.y) {
+          continue;
+        }
+        if (this._overlapsSolidTile(hero.x, e.y - h, w, h)) {
+          continue;
+        }
+        if (e.y < bestY) {
+          bestY = e.y;
+          nextRiding = i;
+        }
+      }
+
+      if (nextRiding >= 0) {
+        hero.y = bestY - h;
+        hero.vy = 0;
+        hero.grounded = true;
+      }
+    }
+
+    this.ridingEchoIndex = nextRiding;
+    const landedOnEchoNow = !wasRiding && nextRiding >= 0;
+    this.landedOnEcho = landedOnEchoNow;
+    this.lastTickEvents.landedOnEcho = landedOnEchoNow;
 
     if (hero.grounded) {
       hero.coyoteTimer = PHYSICS.coyoteTicks;
@@ -453,11 +635,14 @@ export class Simulation {
     }
 
     for (let i = 0; i < this.echoes.length; i++) {
+      this.echoPrevX[i] = this.echoPoses[i].x;
+      this.echoPrevY[i] = this.echoPoses[i].y;
       const pose = this.echoes[i].poseAt(this.tickCount, this.echoPoses[i]);
       this.actorBoxes[1 + i].x = pose.x;
       this.actorBoxes[1 + i].y = pose.y;
     }
 
+    this._carryHeroOnEcho();
     this._updateHeroPhysics(heldLeft, heldRight, heldJump, pressedJump);
 
     this.recording.push(
