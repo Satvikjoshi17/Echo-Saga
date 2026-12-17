@@ -1,106 +1,202 @@
-# ECHO SAGA
+<div align="center">
 
-> **Every attempt becomes a chapter. Every chapter becomes your ally.**
+```
+ ███████╗ ██████╗██╗  ██╗ ██████╗     ███████╗ █████╗  ██████╗  █████╗ 
+ ██╔════╝██╔════╝██║  ██║██╔═══██╗    ██╔════╝██╔══██╗██╔════╝ ██╔══██╗
+ █████╗  ██║     ███████║██║   ██║    ███████╗███████║██║  ███╗███████║
+ ██╔══╝  ██║     ██╔══██║██║   ██║    ╚════██║██╔══██║██║   ██║██╔══██║
+ ███████╗╚██████╗██║  ██║╚██████╔╝    ███████║██║  ██║╚██████╔╝██║  ██║
+ ╚══════╝ ╚═════╝╚═╝  ╚═╝ ╚═════╝     ╚══════╝╚═╝  ╚═╝ ╚═════╝ ╚═╝  ╚═╝
+```
 
-A deterministic 2D time-loop puzzle platformer built with **Phaser 3** and **Vite** for the **Build Your Saga Hackathon** (AWS SBG Club, IIPS DAVV).
+### *Every attempt becomes a chapter. Every chapter becomes your ally.*
 
-Repository: [https://github.com/Satvikjoshi17/Echo-Saga](https://github.com/Satvikjoshi17/Echo-Saga)
+A deterministic **2D time-loop puzzle platformer** where you don't just retry failed runs — you **freeze them into glowing allies** and co-operate with your own past selves.
+
+[![Release](https://img.shields.io/badge/release-v1.1.0_Act_II-2de2e6?style=for-the-badge&labelColor=0b1033)](https://github.com/Satvikjoshi17/Echo-Saga/releases)
+[![Phaser 3](https://img.shields.io/badge/Phaser-3.90.0-ff9f1c?style=for-the-badge&labelColor=0b1033)](https://phaser.io/)
+[![Tests](https://img.shields.io/badge/node%3Atest-28%2F28_passing-58d66b?style=for-the-badge&labelColor=0b1033)](#running-testing--building-locally)
+[![Zero Assets](https://img.shields.io/badge/external_assets-0_files_(100%25_procedural)-ff5edb?style=for-the-badge&labelColor=0b1033)](#zero-external-assets--procedural-forge)
+[![License: MIT](https://img.shields.io/badge/license-MIT-f4f7ff?style=for-the-badge&labelColor=0b1033)](LICENSE)
+
+**Build Your Saga Hackathon** (AWS SBG Club, IIPS DAVV) · Solo Build  
+[How It Plays](#the-loop-in-30-seconds) · [Act I & II Levels](#the-9-chapter-saga) · [Hard-Light Tech](#how-the-echo-engine-works) · [Controls](#controls) · [Architecture](#architecture-overview) · [Deploy](#deployment)
+
+</div>
 
 ---
 
-## Screenshots & Gameplay GIF
+## Why Echo Saga Hits Different
 
-> _Replace the placeholders below with captures from your live build before final submission._
+Most puzzle platformers ask you to execute a cleaner jump. **Echo Saga asks you to write a team choreography — starring multiple copies of yourself.**
 
-| Title & Attract Demo | Gameplay & Timeline HUD | Saga Replay & Summary |
-| --- | --- | --- |
-| `![Title Screen](docs/screenshot-title.png)` | `![Level 3 Gameplay](docs/screenshot-gameplay.png)` | `![Saga Replay](docs/screenshot-replay.png)` |
-
-### How to Capture Screenshots & GIFs
-1. Run `npm run dev` (or open your deployed live URL) at `1280x720` in Chrome/Firefox.
-2. Capture a PNG of the **Title Screen** (showing the parallax night sky and looping hero/echo demo), **Level 3** mid-chapter (showing echoes holding plates and open doors), and the **Saga Replay** screen.
-3. For a short looping GIF (6–10 seconds), record Level 1 or Level 3 with OBS Studio, ScreenToGif, or LICEcap and save it under `docs/echo-saga-demo.gif`.
+- **Zero Desync Time Travel:** Echoes record raw `[x, y, facing, animState]` poses at `60 Hz` instead of re-running fragile input streams — when you open a gate in Chapter III, Echo #1 never drifts out of sync.
+- **Act II — Hard-Light Echoes (`v1.1.0`):** Starting in Chapter 7, echoes crystallize into **solid one-way platforms** on top. Freeze yourself mid-air over an impossible spike chasm to forge a stepping stone, or ride a past jump as a synchronized sky elevator.
+- **100% Procedural Forge:** Zero `.png`, `.wav`, or `.mp3` files anywhere in the repo. Every pixel character frame, cyan-edged stone tile, rotating portal, parallax castle, and all **14 Web Audio synth effects** are generated at runtime in code (~`369 KB` gzipped JS total).
+- **The Saga Replay & Wordle-Style Share Card:** Beat a room and watch every chapter play back simultaneously in color-coded ghost trails on a multi-lane timeline, then copy your run:
+  ```text
+  ECHO SAGA - Level 3 "Gatekeepers"
+  ⭐⭐⭐  🟦🟪🟩 (3 chapters, par 3)
+  ```
 
 ---
 
-## How to Play
+## The Loop in 30 Seconds
 
-1. **Explore & Record:** When a level starts at **Chapter I**, every move you make is recorded.
-2. **Commit Your Chapter:** Press **ENTER** (or wait for the chapter loop timer) to end the chapter. Your recorded run becomes a glowing **Echo** (`#1`, `#2`, ...) and the room resets to tick `0`.
-3. **Co-operate With Yourself:** Your past echoes replay simultaneously alongside your new chapter. Echoes are non-solid and ignore spikes/doors, **but they do hold weight plates and trigger timed pads**.
-4. **Reach the Exit:** Open the gates using your echoes and reach the swirling portal (`E`) in as few chapters as possible to earn up to **3 stars** (`<= par` chapters).
-5. **Watch Your Saga Replay:** Clearing a level replays every chapter overlaid in color on a shared timeline, with a one-click **SHARE** card.
+```text
+  CHAPTER I                          PRESS ENTER                       CHAPTER II
+ ┌─────────────────────────────┐    ┌───────────────────────────┐    ┌─────────────────────────────┐
+ │ P ───► [a]                  │    │  Hero dissolves to Spawn  │    │ E1 (Cyan) ──► holds [a]     │
+ │ You walk onto plate 'a'.    ├───►│  Run saved as Echo #1 🟦  ├───►│ Door 'A' slides OPEN!       │
+ │ Door 'A' stays shut.        │    │  Room rewinds to tick 0   │    │ You ──► stroll to Exit (E)  │
+ └─────────────────────────────┘    └───────────────────────────┘    └─────────────────────────────┘
+```
+
+### Act II Twist: Hard-Light Platforms (`Levels 7–9`)
+
+```text
+  CHAPTER I (Mid-Air Freeze)                 CHAPTER II (Echo Vault)
+ ┌────────────────────────────────────┐     ┌────────────────────────────────────┐
+ │            P ──╮                   │     │                 You ──╮            │
+ │                ▼  [ENTER mid-air]  │     │                 ▼     ▼            │
+ │                🟦 ══════           │ ──► │            ═══ 🟦 ═══              │
+ │  P . . . . ^ ^ ^ ^ ^ ^ . . . . E   │     │  P . . . . ^ ^ ^ ^ ^ ^ . . . . E   │
+ └────────────────────────────────────┘     └────────────────────────────────────┘
+   6-tile chasm is impossible solo!           Bounce off Echo #1's Hard-Light crown!
+```
+
+### The Core Rules
+1. **Commit (`ENTER`):** Locks your current run as an Echo (`🟦` `🟪` `🟩` `🟧` `🟨` `⬜` `🟥`, up to `min(7, par + 3)` chapters) and rewinds the room to tick `0`.
+2. **Co-operate:** Echoes ignore spikes and closed doors, hold weight plates (`a–d`), trigger rising-edge timed pads (`1–4`), and — in Act II — carry you across chasms by their exact per-tick `(dx, dy)` delta.
+3. **Fail Safely:** Spikes only reset your *current* chapter after `25` ticks — deaths never wipe your committed echoes and never cost stars.
+4. **Master Par:** Clear within `par` chapters for `⭐⭐⭐` (`par + 1` for `⭐⭐`, any clear for `⭐`).
+
+---
+
+## The 9-Chapter Saga
+
+Every level map (`32×18` grid at `40 px` tiles) was mathematically verified against the simulation's exact physics constants (`runSpeed = 260`, `jumpVelocity = -760`, `gravity = 2200`).
+
+| # | Level | Act | Par | Timer | Core Mechanic & Puzzle Twist |
+| :---: | :--- | :---: | :---: | :---: | :--- |
+| **01** | **First Echo** | I | `2` | `12s` | Hold plate `a` as Echo #1, walk through Door `A` in Chapter II |
+| **02** | **Weight of Two** | I | `3` | `15s` | Dual-plate lock (`a + b`) split across a spike pit |
+| **03** | **Gatekeepers** | I | `3` | `15s` | Sequential nesting: Echo #2 climbs past Door `A` to unlock Door `B` |
+| **04** | **The Long Climb** | I | `3` | `20s` | Two-route puzzle: crawl under the stairs vs. climb to the upper ledge |
+| **05** | **Borrowed Time** | I | `2` | `12s` | **Timed Pad (`2.0s`):** wait at spawn in Chapter I so Echo #1 opens Door `B` *after* you cross the spikes |
+| **06** | **Saga's End** | I | `4` | `20s` | Three-tier plate ascent (`a`, `b`, `c`) for the Act I finale |
+| **07** | **Leap of Faith** | **II** | `2` | `12s` | **Hard-Light:** freeze an echo mid-air over an uncrossable 6-tile spike chasm |
+| **08** | **Sky Elevator** | **II** | `3` | `16s` | Use a jumping echo as a mid-air step or live elevator up to a 5-tile sky vault |
+| **09** | **The Grand Bridge** | **II** | `4` | `18s` | **Finale:** unite mid-air Hard-Light bridging, hold plates, and timed pad choreography |
+
+> **Save Compatibility:** Existing `v1.0.0` local saves that cleared Level 6 automatically unlock **Level 7** (`Act II`) on load.
+
+---
+
+## How the Echo Engine Works
+
+### 1. Decoupled Pure-JS Core (`0` Browser Globals)
+The entire game simulation lives under `src/core/` with **zero Phaser imports, zero DOM access, zero `Math.random()`, and zero `Date.now()`**:
+
+```mermaid
+flowchart LR
+    Input["InputController\n(Keyboard + Multi-Touch)"] -->|held & 1-tick edges| Sim["Simulation.js\n60 Hz Fixed Accumulator"]
+    Sim -->|Float32Array poses| Rec["Recording.js\n(x, y, facing, animState)"]
+    Rec -->|Echoes 1..N| Sim
+    Sim -->|worldState + poses| Render["Phaser 3 Scenes\n(GameScene / HudScene)"]
+    Sim -.shared evaluator.-> Eval["evaluateWorldTriggersAndDoors()"]
+    Playback["Playback.js\n(ReplayScene)"] -.shared evaluator.-> Eval
+```
+
+### 2. Why Pose Recordings Beat Input Replays
+- Each tick (`dt = 1/60s`), `Simulation.step()` appends 4 floats `[x, y, facing, animState]` into a pre-allocated growable `Float32Array`.
+- Echoes never re-run collision physics — they simply look up `poseAt(tick)` (holding their final pose once finished).
+- Because both `Simulation.js` (live play) and `Playback.js` (Saga Replay) share the exact same `evaluateWorldTriggersAndDoors()` function, **every door, timed pad rising edge, and Hard-Light carry trajectory is bit-for-bit identical across machines and refresh rates**.
+
+### 3. Hard-Light Carry & Anti-Crush Math (`echoPlatforms`)
+- Before hero integration each tick, if the hero is standing on echo `i`, Step 3.5 translates the hero by echo `i`'s exact `(dx, dy)` delta and resolves against solid walls/closed doors — detaching cleanly if pushed into a ceiling instead of crushing.
+- Downward collision checks `prevBottom <= crossingLimit && hero.y + h >= echo.y` only while `vy >= 0`, keeping upward jumps (`vy < 0`) cleanly one-way pass-through with zero per-tick object allocations.
+
+### 4. Zero External Assets & Procedural Forge
+- **Visuals (`Textures.js`, `Effects.js`):** 14×18 hero sprite matrices scaled 2× crisp pixels, auto-highlighted `40 px` stone tiles, animated 3-ring exit portals, 3-layer drifting night sky + castle silhouettes, `32×6` additive Hard-Light platform crowns, and Phaser 3.60+ particle emitters.
+- **Web Audio Synth (`AudioSynth.js`):** Real-time oscillator + filtered noise engine synthesizing `jump`, `land`, `plate_on`, `plate_off`, `pad_fire`, `door_open`, `door_close`, `commit`, `chapter_start`, `death`, `exit`, `star`, `ui_click`, and the crystalline `echo_land` (`587.33 Hz → 880 Hz`) chime.
 
 ---
 
 ## Controls
 
-### Desktop (Keyboard)
-| Action | Keys |
-| --- | --- |
-| Move | `Left` / `Right` Arrows or `A` / `D` |
-| Jump (variable height) | `Space`, `Up` Arrow, or `W` |
-| Commit Chapter -> Echo | `Enter` (enabled after 15 ticks / 0.25s) |
-| Retry Current Chapter | `R` |
-| Undo Last Echo | `Z` |
-| Restart Full Level | `Shift + R` |
-| Toggle Level Hint | `H` |
-| Pause Menu | `Esc` or `P` |
-| Mute / Unmute Audio | `M` |
-
-### Mobile / Touch
-- **Bottom-left:** Large (`104x104`) translucent `<` and `>` movement buttons.
-- **Bottom-right:** Large (`104x104`) `ECHO` (commit) and `UP` (jump) buttons with multi-touch support so you can move and jump simultaneously.
-- **Top-right:** Quick `R` (retry), `Z` (undo), and `II` (pause) icon buttons.
+| Action | Keyboard | Mobile / Touch Overlay |
+| :--- | :--- | :--- |
+| **Move Left / Right** | `A` / `D` or `←` / `→` | Bottom-left `<` and `>` (`104×104` multi-touch) |
+| **Jump** *(variable height + coyote + buffer)* | `Space`, `W`, or `↑` | Bottom-right `UP` |
+| **Commit Chapter → Echo** | `Enter` *(after `0.25s` cooldown)* | Bottom-right `ECHO` |
+| **Retry Current Chapter** | `R` | Top-right `R` |
+| **Undo Last Echo** | `Z` | Top-right `Z` |
+| **Restart Full Level** | `Shift + R` | Pause Menu → Restart |
+| **Toggle Contextual Hint** | `H` | Auto-shown after 3 retries |
+| **Pause / Reduce Effects** | `Esc` or `P` | Top-right `II` |
+| **Mute / Unmute Synth Audio** | `M` | Title / Pause Toggle |
 
 ---
 
-## How the Echo Mechanic Works
+## Screenshots & Gameplay GIF
 
-- **Pose Recordings, Not Input Replays:** Every tick (`1/60 s`), `Simulation.js` records the hero's exact `[x, y, facing, animState]` pose into a growable `Float32Array` (`Recording.js`). Echoes simply play back `poseAt(tick)` (clamping to their final frame after ending), making them **100% immune to physics desync** when later chapters open doors or change trigger timing.
-- **Fixed-Timestep Determinism:** `GameScene.js` uses a fixed `16.667 ms` (`60 Hz`) accumulator capped at `100 ms` delta and `5` catch-up ticks per rendered frame. Input edges are consumed once per tick, ensuring identical runs on every refresh rate and device.
-- **Shared Trigger/Door Evaluator:** Both `Simulation.js` and `Playback.js` (used by `ReplayScene.js`) call the exact same `evaluateWorldTriggersAndDoors()` function, including rising-edge timed pads and door anti-crush protection.
-- **Zero External Assets:** All hero/echo pixel-art sprites, tilesets, doors, plates, pads, spikes, portals, and 3-layer parallax skies are generated procedurally in `Textures.js` / `LevelRenderer.js`. All 13 sound effects are synthesized in real time via the Web Audio API in `AudioSynth.js`.
+> *Before final hackathon submission, replace the paths below with live captures under `docs/`.*
+
+| Title & Attract Demo | Gameplay & Timeline HUD | Saga Replay & Share Card |
+| :---: | :---: | :---: |
+| `![Title Screen](docs/screenshot-title.png)` | `![Gameplay](docs/screenshot-gameplay.png)` | `![Saga Replay](docs/screenshot-replay.png)` |
+
+<details>
+<summary><b>How to capture clean 1280×720 screenshots & GIFs</b></summary>
+
+1. Run `npm run dev` (or open your deployed URL) at `1280×720` in Chrome/Firefox.
+2. Capture **Title Screen** (parallax castle + attract echoes), **Level 7** (`Leap of Faith` mid-air Hard-Light freeze), and **Saga Replay** (overlaid trails + timeline lanes).
+3. Record a 6–10 second looping GIF of Level 3 or Level 7 with OBS / ScreenToGif / LICEcap and save as `docs/echo-saga-demo.gif`.
+
+</details>
 
 ---
 
 ## Architecture Overview
 
-```
+```text
 src/
 ├── config.js               # Physics constants, hitboxes, palette, echo colors, rules
-├── main.js                 # Phaser 3.90.0 Scale.FIT (1280x720) config & resize hooks
-├── core/                   # Pure JavaScript (0 Phaser/DOM/Math.random/Date.now)
-│   ├── levels.js           # 6 handcrafted, solver-verified 32x18 level definitions
-│   ├── LevelParser.js      # Grid parser & structural validator
-│   ├── Recording.js        # Growable Float32Array pose buffer
-│   ├── Simulation.js       # 60 Hz deterministic AABB physics, triggers, doors, hazards
-│   ├── Playback.js         # Physics-free multi-chapter replay evaluator
-│   └── ChapterManager.js   # Chapters, echoes, undo, cap (min(7, par+3)), star scoring
+├── main.js                 # Phaser 3.90.0 Scale.FIT (1280x720) boot & scene registry
+├── core/                   # Pure deterministic JS (0 Phaser / DOM / RNG / Clock)
+│   ├── levels.js           # 9 handcrafted, reachability-verified 32x18 maps (Act I & II)
+│   ├── LevelParser.js      # Grid parser, act/echoPlatforms flags & strict validator
+│   ├── Recording.js        # Growable Float32Array [x, y, facing, animState] buffer
+│   ├── Simulation.js       # 60 Hz AABB physics, Hard-Light carry, triggers, doors, hazards
+│   ├── Playback.js         # Physics-free multi-chapter replay engine
+│   └── ChapterManager.js   # Chapters, echoes, undo, cap, death respawn, stars
 ├── systems/
-│   ├── Input.js            # Keyboard + multi-touch pointer-ID state & edges
-│   ├── AudioSynth.js       # Web Audio API sound effect synthesizer
-│   ├── Storage.js          # try/catch localStorage wrapper ('echoSaga.v1')
-│   └── Share.js            # Clipboard share-card builder + textarea fallback
+│   ├── Input.js            # Keyboard + pointer-ID multi-touch state & single-tick edges
+│   ├── AudioSynth.js       # Zero-asset Web Audio API synthesizer (14 effects)
+│   ├── Storage.js          # try/catch localStorage persistence + v1.0→v1.1 save migration
+│   └── Share.js            # Clipboard share-card formatter + textarea fallback
 ├── render/
-│   ├── Textures.js         # Procedural pixel-art matrices & UI/world textures
-│   ├── LevelRenderer.js    # Baked tilemap with cyan/grass edges & animated doors
-│   ├── ActorSprites.js     # Pooled hero/echo sprites, trails (t-3/6/9), badges
-│   └── Effects.js          # 3-layer parallax night sky & Phaser 3.60+ particles
+│   ├── Textures.js         # Procedural pixel matrices, tiles, portals & echo_crown
+│   ├── LevelRenderer.js    # Baked tilemap, plates, pads, doors, spikes & exit rings
+│   ├── ActorSprites.js     # Hero + pooled echo sprites, t-3/6/9 trails, crowns & badges
+│   └── Effects.js          # 3-layer parallax sky, flashes & Phaser 3.60+ particles
 └── scenes/
-    ├── BootScene.js        # Validates levels, loads save/fonts, generates textures
-    ├── TitleScene.js       # Parallax sky, looping hero+echoes demo, menu
-    ├── HowToPlayScene.js   # 3 illustrated panels + full controls reference
-    ├── LevelSelectScene.js # 6-level grid with stars, best chapters, locks
-    ├── GameScene.js        # Fixed-step simulation loop & audio/FX orchestration
-    ├── HudScene.js         # Chapter pips, timeline bar, contextual hints, touch UI
-    ├── PauseScene.js       # Resume, Restart, Level Select, Mute, Reduce Effects
-    ├── ReplayScene.js      # Overlaid Saga Replay + chapter lanes + Share card
-    └── EndingScene.js      # 'THE SAGA IS WRITTEN' scorecard & totals
+    ├── BootScene.js        # Validates all 9 levels, loads fonts & generates textures
+    ├── TitleScene.js       # Parallax sky, live looping echo demo & navigation menu
+    ├── HowToPlayScene.js   # 3-panel visual rulebook & controls reference
+    ├── LevelSelectScene.js # 3x3 campaign grid with stars, locks & Act II badges
+    ├── GameScene.js        # 60 Hz accumulator loop, audio & particle orchestration
+    ├── HudScene.js         # Chapter pips, echo timeline bar, Hard-Light badge & touch UI
+    ├── PauseScene.js       # Resume, Restart Level, Level Select, Mute, Reduce Effects
+    ├── ReplayScene.js      # Overlaid Saga Replay + chapter lanes + Share button
+    └── EndingScene.js      # 'THE SAGA IS WRITTEN' 9-level scorecard (max 27 stars)
+
 tests/
-├── levels.test.js          # Validation, solvability bots for all 6 levels, storage tests
-├── simulation.test.js      # Determinism, physics, plates, pads, doors, anti-crush
-└── chapters.test.js        # Cooldown, undo, death respawn, cap, share, audio tests
+├── simulation.test.js      # Determinism, 60 Hz physics, plates, pads, doors, anti-crush
+├── levels.test.js          # All 9 level validations, Levels 1-6 solvability bots, storage
+├── chapters.test.js        # Commit cooldown, undo, death respawn, cap, share, audio
+└── echoPlatforms.test.js   # Hard-Light carry physics, ceiling safety, Level 7-9 bots & migration
 ```
 
 ---
@@ -113,13 +209,13 @@ tests/
 # 1. Install dependencies
 npm install
 
-# 2. Run unit & solvability tests (Node built-in node:test)
+# 2. Run the full 28-test deterministic suite (Node built-in node:test)
 npm test
 
 # 3. Start local dev server
 npm run dev
 
-# 4. Build static production site into dist/
+# 4. Build self-contained static bundle into dist/
 npm run build
 
 # 5. Preview production build locally
@@ -130,32 +226,27 @@ npm run preview
 
 ## Deployment
 
-`vite.config.js` sets `base: './'`, so `npm run build` outputs a self-contained static bundle in `dist/` with no runtime network dependencies.
+`vite.config.js` configures `base: './'`, making `dist/` completely portable across static hosts with zero runtime backend calls.
 
-### Vercel
-1. Import `https://github.com/Satvikjoshi17/Echo-Saga` in Vercel (or run `npx vercel --prod`).
-2. Framework preset: **Vite**, Build Command: `npm run build`, Output Directory: `dist` (`vercel.json` is preconfigured).
-
-### Netlify
-1. Connect the GitHub repository in Netlify (or drag-and-drop `dist/`).
-2. Build Command: `npm run build`, Publish Directory: `dist` (`netlify.toml` is preconfigured).
-
-### GitHub Pages
-1. In your GitHub repo settings, go to **Settings -> Pages -> Build and deployment** and set **Source** to **GitHub Actions**.
-2. Push to `main`: `.github/workflows/deploy.yml` automatically runs `npm test`, builds `dist/`, and deploys to GitHub Pages.
+| Platform | Setup | Config Included |
+| :--- | :--- | :---: |
+| **Vercel** | Import repo or run `npx vercel --prod` (Build: `npm run build`, Output: `dist`) | [vercel.json](vercel.json) |
+| **Netlify** | Connect repo or drag-and-drop `dist/` (Build: `npm run build`, Publish: `dist`) | [netlify.toml](netlify.toml) |
+| **GitHub Pages** | **Settings → Pages → Source: GitHub Actions**; pushing to `main` runs `npm test` + builds + deploys | [.github/workflows/deploy.yml](.github/workflows/deploy.yml) |
 
 ---
 
 ## AI-Assisted Development
 
-Echo Saga was built solo with AI coding assistance following a strict specification-driven workflow:
-- **AI-assisted:** Project scaffolding, pure-JS fixed-timestep physics and simulation core, procedural pixel-art matrices, Web Audio API synthesizer, Phaser 3 scene architecture, responsive touch controls, and automated `node:test` suites (including scripted bots solving all 6 levels).
-- **Human-verified:** Game concept, verified level maps and physics reachability constraints, visual direction, playtesting, and final hackathon presentation.
+Echo Saga was created solo for **Build Your Saga** using a strict, specification-driven AI workflow with clear boundaries between generation and verification:
+
+- **AI-assisted:** Incremental step-by-step scaffolding, pure-JS fixed-timestep & Hard-Light platform physics, procedural pixel-art matrices & Web Audio synthesizer, responsive 9-scene Phaser 3 UI, and automated `node:test` bots proving every puzzle level is solvable within par.
+- **Human-verified:** Core game design and Act II Hard-Light twist, level reachability constraints and par tuning, visual polish & HUD readability fixes, git workflow governance across `v1.0.0` → `v1.1.0`, and final playtesting.
 
 ---
 
 ## Licenses
 
-- **Code & Original Art:** [MIT License](LICENSE)
-- **Font (`Press Start 2P` via `@fontsource/press-start-2p`):** SIL Open Font License 1.1 (OFL-1.1)
+- **Game Code & Procedural Art:** [MIT License](LICENSE)
+- **Typography (`Press Start 2P` via `@fontsource/press-start-2p`):** SIL Open Font License 1.1 (`OFL-1.1`)
 - **Engine (`Phaser 3`):** MIT License
