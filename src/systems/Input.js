@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 
 /**
- * Collects keyboard (and later touch) input into per-tick held flags and single-consumption edges.
+ * Collects keyboard and multi-touch input into per-tick held flags and single-consumption edges.
  */
 export class InputController {
   constructor(scene) {
@@ -25,6 +25,7 @@ export class InputController {
     };
 
     this._touchHeld = { left: false, right: false, jump: false };
+    this._touchPointers = new Map();
 
     if (this.kb) {
       this.kb.addCapture([
@@ -85,13 +86,41 @@ export class InputController {
     }
   }
 
-  setTouchHeld(action, isDown) {
-    if (action in this._touchHeld) {
-      if (action === 'jump' && isDown && !this._touchHeld.jump) {
-        this._pending.jump = true;
-      }
-      this._touchHeld[action] = isDown;
+  _recomputeTouchHeld() {
+    let left = false;
+    let right = false;
+    let jump = false;
+    for (const action of this._touchPointers.values()) {
+      if (action === 'left') left = true;
+      else if (action === 'right') right = true;
+      else if (action === 'jump') jump = true;
     }
+    if (jump && !this._touchHeld.jump) {
+      this._pending.jump = true;
+    }
+    this._touchHeld.left = left;
+    this._touchHeld.right = right;
+    this._touchHeld.jump = jump;
+  }
+
+  setTouchPointer(pointerId, action) {
+    if (action === 'left' || action === 'right' || action === 'jump') {
+      this._touchPointers.set(pointerId, action);
+      this._recomputeTouchHeld();
+    }
+  }
+
+  releaseTouchPointer(pointerId) {
+    if (this._touchPointers.delete(pointerId)) {
+      this._recomputeTouchHeld();
+    }
+  }
+
+  releaseAllTouch() {
+    this._touchPointers.clear();
+    this._touchHeld.left = false;
+    this._touchHeld.right = false;
+    this._touchHeld.jump = false;
   }
 
   triggerAction(action) {
@@ -148,6 +177,7 @@ export class InputController {
   }
 
   destroy() {
+    this.releaseAllTouch();
     if (this.kb && this._onKeyDown) {
       this.kb.off('keydown', this._onKeyDown);
       this._onKeyDown = null;
