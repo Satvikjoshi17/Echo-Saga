@@ -19,6 +19,11 @@ export default class HowToPlayScene extends Phaser.Scene {
     this.parallax = new ParallaxBackground(this);
 
     this.add
+      .rectangle(cx, 54, 420, 52, hexToInt(PALETTE.bgDeep), 0.88)
+      .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.4)
+      .setDepth(10);
+
+    this.add
       .text(cx, 54, 'HOW TO PLAY', {
         fontFamily: FONT_FAMILY,
         fontSize: '28px',
@@ -26,53 +31,57 @@ export default class HowToPlayScene extends Phaser.Scene {
         stroke: PALETTE.white,
         strokeThickness: 3
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(12);
 
     const panels = [
       {
         title: '1. RUN TO A PLATE',
         desc: 'Every move you make is recorded as a Chapter.',
         draw: (px, py) => {
-          this.add.rectangle(px, py + 28, 220, 12, hexToInt(PALETTE.stone));
-          this.add.image(px + 20, py + 4, 'plate_on').setOrigin(0.5, 0.5);
-          this.add.image(px + 20, py - 8, 'hero_run_0').setOrigin(0.5, 0.5);
-          this.add.image(px + 85, py - 10, 'door_closed_tile').setOrigin(0.5, 0.5);
+          this.add.rectangle(px, py + 28, 220, 12, hexToInt(PALETTE.stone)).setDepth(12);
+          this.add.image(px + 20, py + 4, 'plate_on').setOrigin(0.5, 0.5).setDepth(13);
+          this.add.image(px + 20, py - 8, 'hero_run_0').setOrigin(0.5, 0.5).setDepth(14);
+          this.add.image(px + 85, py - 10, 'door_closed_tile').setOrigin(0.5, 0.5).setDepth(13);
         }
       },
       {
         title: '2. PRESS ENTER',
         desc: 'Commit your run. You reset, and your Echo replays!',
         draw: (px, py) => {
-          this.add.rectangle(px, py + 28, 220, 12, hexToInt(PALETTE.stone));
-          this.add.image(px + 20, py + 4, 'plate_on').setOrigin(0.5, 0.5);
+          this.add.rectangle(px, py + 28, 220, 12, hexToInt(PALETTE.stone)).setDepth(12);
+          this.add.image(px + 20, py + 4, 'plate_on').setOrigin(0.5, 0.5).setDepth(13);
           this.add
             .image(px + 20, py - 8, 'echo_idle_0')
             .setOrigin(0.5, 0.5)
             .setTint(hexToInt(ECHO_COLORS[0]))
-            .setAlpha(0.75);
+            .setAlpha(0.75)
+            .setDepth(14);
           this.add
             .text(px - 60, py - 24, 'ENTER', {
               fontFamily: FONT_FAMILY,
               fontSize: '11px',
               color: PALETTE.orange
             })
-            .setOrigin(0.5);
+            .setOrigin(0.5)
+            .setDepth(14);
         }
       },
       {
         title: '3. REACH THE EXIT',
         desc: 'Your Echo holds plates & pads while you escape!',
         draw: (px, py) => {
-          this.add.rectangle(px, py + 28, 220, 12, hexToInt(PALETTE.stone));
-          this.add.image(px - 60, py + 4, 'plate_on').setOrigin(0.5, 0.5);
+          this.add.rectangle(px, py + 28, 220, 12, hexToInt(PALETTE.stone)).setDepth(12);
+          this.add.image(px - 60, py + 4, 'plate_on').setOrigin(0.5, 0.5).setDepth(13);
           this.add
             .image(px - 60, py - 8, 'echo_idle_0')
             .setOrigin(0.5, 0.5)
             .setTint(hexToInt(ECHO_COLORS[0]))
-            .setAlpha(0.75);
-          this.add.image(px + 10, py - 10, 'door_open_tile').setOrigin(0.5, 0.5);
-          this.add.image(px + 50, py - 8, 'hero_run_2').setOrigin(0.5, 0.5);
-          this.add.image(px + 92, py - 8, 'exit_ring_0').setOrigin(0.5, 0.5);
+            .setAlpha(0.75)
+            .setDepth(14);
+          this.add.image(px + 10, py - 10, 'door_open_tile').setOrigin(0.5, 0.5).setDepth(13);
+          this.add.image(px + 50, py - 8, 'hero_run_2').setOrigin(0.5, 0.5).setDepth(14);
+          this.add.image(px + 92, py - 8, 'exit_ring_0').setOrigin(0.5, 0.5).setDepth(13);
         }
       }
     ];
@@ -86,15 +95,17 @@ export default class HowToPlayScene extends Phaser.Scene {
     panels.forEach((p, idx) => {
       const px = startX + idx * (panelW + gap);
       this.add
-        .rectangle(px, panelY, panelW, panelH, hexToInt(PALETTE.bgMid), 0.94)
-        .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.7);
+        .rectangle(px, panelY, panelW, panelH, hexToInt(PALETTE.bgMid), 0.96)
+        .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.75)
+        .setDepth(10);
       this.add
         .text(px, panelY - 84, p.title, {
           fontFamily: FONT_FAMILY,
           fontSize: '12px',
           color: PALETTE.cyan
         })
-        .setOrigin(0.5);
+        .setOrigin(0.5)
+        .setDepth(12);
 
       p.draw(px, panelY - 6);
 
@@ -106,13 +117,15 @@ export default class HowToPlayScene extends Phaser.Scene {
           align: 'center',
           wordWrap: { width: panelW - 32 }
         })
-        .setOrigin(0.5);
+        .setOrigin(0.5)
+        .setDepth(12);
     });
 
     // Controls box
     this.add
-      .rectangle(cx, 480, 1152, 200, hexToInt(PALETTE.bgMid), 0.9)
-      .setStrokeStyle(2, hexToInt(PALETTE.orange), 0.65);
+      .rectangle(cx, 480, 1152, 200, hexToInt(PALETTE.bgMid), 0.95)
+      .setStrokeStyle(2, hexToInt(PALETTE.orange), 0.7)
+      .setDepth(10);
 
     this.add
       .text(cx, 404, 'CONTROLS', {
@@ -120,7 +133,8 @@ export default class HowToPlayScene extends Phaser.Scene {
         fontSize: '14px',
         color: PALETTE.orange
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(12);
 
     const leftControls = [
       'A / D or LEFT / RIGHT : Move',
@@ -142,7 +156,8 @@ export default class HowToPlayScene extends Phaser.Scene {
         fontSize: '11px',
         color: PALETTE.white
       })
-      .setOrigin(0, 0);
+      .setOrigin(0, 0)
+      .setDepth(12);
 
     this.add
       .text(700, 444, rightControls, {
@@ -150,11 +165,13 @@ export default class HowToPlayScene extends Phaser.Scene {
         fontSize: '11px',
         color: PALETTE.white
       })
-      .setOrigin(0, 0);
+      .setOrigin(0, 0)
+      .setDepth(12);
 
     const backBtn = this.add
-      .rectangle(cx, CANVAS_HEIGHT - 64, 280, 46, hexToInt(PALETTE.stone), 0.95)
+      .rectangle(cx, CANVAS_HEIGHT - 64, 280, 46, hexToInt(PALETTE.stone), 0.96)
       .setStrokeStyle(2, hexToInt(PALETTE.orange), 1)
+      .setDepth(10)
       .setInteractive({ useHandCursor: true });
 
     const backTxt = this.add
@@ -163,7 +180,8 @@ export default class HowToPlayScene extends Phaser.Scene {
         fontSize: '14px',
         color: PALETTE.orange
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(12);
 
     const goBack = () => {
       audioSynth.resume();

@@ -16,17 +16,19 @@ export class ParallaxBackground {
     this.stars = scene.add
       .tileSprite(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT, 'bg_stars_layer')
       .setOrigin(0, 0)
-      .setDepth(0);
+      .setDepth(-30);
 
     this.clouds = scene.add
-      .tileSprite(0, 56, CANVAS_WIDTH, 260, 'bg_clouds_layer')
+      .tileSprite(0, 68, CANVAS_WIDTH, 260, 'bg_clouds_layer')
       .setOrigin(0, 0)
-      .setDepth(1);
+      .setAlpha(0.45)
+      .setDepth(-20);
 
     this.castle = scene.add
       .tileSprite(0, CANVAS_HEIGHT - 280, CANVAS_WIDTH, 240, 'bg_castle_layer')
       .setOrigin(0, 0)
-      .setDepth(2);
+      .setAlpha(0.78)
+      .setDepth(-10);
   }
 
   setReduceEffects(value) {

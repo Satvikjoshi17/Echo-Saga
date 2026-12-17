@@ -47,13 +47,18 @@ export default class HudScene extends Phaser.Scene {
     this.introTimer = null;
     this.touchContainers = [];
 
+    this.add
+      .rectangle(CANVAS_WIDTH / 2, 20, CANVAS_WIDTH, 40, hexToInt(PALETTE.bgDeep), 0.72)
+      .setDepth(5);
+
     this.levelNameText = this.add
       .text(16, 20, `LVL ${this.parsedLevel.id}: ${this.parsedLevel.name.toUpperCase()}`, {
         fontFamily: FONT_FAMILY,
         fontSize: '11px',
         color: PALETTE.white
       })
-      .setOrigin(0, 0.5);
+      .setOrigin(0, 0.5)
+      .setDepth(10);
 
     this.chapterLabel = this.add
       .text(CANVAS_WIDTH / 2, 11, '', {
@@ -61,7 +66,8 @@ export default class HudScene extends Phaser.Scene {
         fontSize: '10px',
         color: PALETTE.cyan
       })
-      .setOrigin(0.5, 0.5);
+      .setOrigin(0.5, 0.5)
+      .setDepth(10);
 
     this.pipCircles = [];
     const pipSpacing = 22;
@@ -69,7 +75,8 @@ export default class HudScene extends Phaser.Scene {
     for (let i = 0; i < this.maxChapters; i++) {
       const circle = this.add
         .circle(pipStartX + i * pipSpacing, 29, 6, hexToInt(PALETTE.bgDeep), 1)
-        .setStrokeStyle(2, hexToInt(PALETTE.white), 0.7);
+        .setStrokeStyle(2, hexToInt(PALETTE.white), 0.7)
+        .setDepth(10);
       this.pipCircles.push(circle);
     }
 
@@ -80,20 +87,23 @@ export default class HudScene extends Phaser.Scene {
         fontSize: '11px',
         color: PALETTE.orange
       })
-      .setOrigin(1, 0.5);
+      .setOrigin(1, 0.5)
+      .setDepth(10);
 
     this.hintBg = this.add
-      .rectangle(CANVAS_WIDTH / 2, 58, 760, 28, hexToInt(PALETTE.bgDeep), 0.84)
-      .setStrokeStyle(1, hexToInt(PALETTE.cyan), 0.65)
+      .rectangle(CANVAS_WIDTH / 2, 60, 760, 28, hexToInt(PALETTE.bgDeep), 0.94)
+      .setStrokeStyle(1, hexToInt(PALETTE.cyan), 0.85)
+      .setDepth(110)
       .setVisible(false);
     this.hintText = this.add
-      .text(CANVAS_WIDTH / 2, 58, '', {
+      .text(CANVAS_WIDTH / 2, 60, '', {
         fontFamily: FONT_FAMILY,
         fontSize: '10px',
         color: PALETTE.white,
         align: 'center'
       })
       .setOrigin(0.5)
+      .setDepth(111)
       .setVisible(false);
 
     this.introContainer = this.add.container(CANVAS_WIDTH / 2, 126).setDepth(120).setAlpha(0);
@@ -130,25 +140,33 @@ export default class HudScene extends Phaser.Scene {
       .setVisible(false);
 
     this.add
+      .rectangle(CANVAS_WIDTH / 2, 680, CANVAS_WIDTH, 80, hexToInt(PALETTE.bgDeep), 0.66)
+      .setDepth(5);
+
+    this.add
       .text(TIMELINE_X - 12, TIMELINE_Y + TIMELINE_H / 2, 'TIMELINE', {
         fontFamily: FONT_FAMILY,
         fontSize: '9px',
         color: PALETTE.white
       })
-      .setOrigin(1, 0.5);
+      .setOrigin(1, 0.5)
+      .setDepth(10);
 
     this.timelineBg = this.add
-      .rectangle(TIMELINE_X, TIMELINE_Y, TIMELINE_W, TIMELINE_H, hexToInt(PALETTE.bgDeep), 0.95)
+      .rectangle(TIMELINE_X, TIMELINE_Y, TIMELINE_W, TIMELINE_H, hexToInt(PALETTE.bgDeep), 0.96)
       .setOrigin(0, 0)
-      .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.75);
+      .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.8)
+      .setDepth(10);
 
-    this.timelineGfx = this.add.graphics();
+    this.timelineGfx = this.add.graphics().setDepth(11);
     this.playheadFill = this.add
       .rectangle(TIMELINE_X + 1, TIMELINE_Y + 1, 0, TIMELINE_H - 2, hexToInt(PALETTE.white), 0.14)
-      .setOrigin(0, 0);
+      .setOrigin(0, 0)
+      .setDepth(12);
     this.playheadBar = this.add
       .rectangle(TIMELINE_X, TIMELINE_Y - 2, 3, TIMELINE_H + 4, hexToInt(PALETTE.white), 1)
-      .setOrigin(0.5, 0);
+      .setOrigin(0.5, 0)
+      .setDepth(13);
 
     this.timeText = this.add
       .text(TIMELINE_X + TIMELINE_W + 12, TIMELINE_Y + TIMELINE_H / 2, '', {
@@ -156,7 +174,8 @@ export default class HudScene extends Phaser.Scene {
         fontSize: '9px',
         color: PALETTE.cyan
       })
-      .setOrigin(0, 0.5);
+      .setOrigin(0, 0.5)
+      .setDepth(10);
 
     this.controlsText = this.add
       .text(CANVAS_WIDTH / 2, 694, '', {
@@ -164,7 +183,8 @@ export default class HudScene extends Phaser.Scene {
         fontSize: '9px',
         color: PALETTE.white
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(10);
 
     this._createTouchControls();
 
@@ -182,17 +202,18 @@ export default class HudScene extends Phaser.Scene {
       this.emitter.on('hud:toast', this._onToast);
     }
 
+    this.toastContainer = this.add.container(CANVAS_WIDTH / 2, 98).setDepth(130).setAlpha(0);
+    this.toastBg = this.add
+      .rectangle(0, 0, 220, 28, hexToInt(PALETTE.bgDeep), 0.95)
+      .setStrokeStyle(1, hexToInt(PALETTE.orange), 0.9);
     this.toastText = this.add
-      .text(CANVAS_WIDTH / 2, 92, '', {
+      .text(0, 0, '', {
         fontFamily: FONT_FAMILY,
         fontSize: '11px',
-        color: PALETTE.orange,
-        stroke: PALETTE.bgDeep,
-        strokeThickness: 4
+        color: PALETTE.orange
       })
-      .setOrigin(0.5)
-      .setDepth(130)
-      .setAlpha(0);
+      .setOrigin(0.5);
+    this.toastContainer.add([this.toastBg, this.toastText]);
     this.toastTimer = null;
 
     this._showIntroBanner();
@@ -311,17 +332,19 @@ export default class HudScene extends Phaser.Scene {
   }
 
   _showToast(message) {
-    if (!this.toastText) return;
+    if (!this.toastContainer || !this.toastText) return;
     if (this.toastTimer) {
       this.toastTimer.remove(false);
       this.toastTimer = null;
     }
-    this.tweens.killTweensOf(this.toastText);
-    this.toastText.setText(message).setAlpha(1);
+    this.tweens.killTweensOf(this.toastContainer);
+    this.toastText.setText(message);
+    this.toastBg.width = Math.max(180, this.toastText.width + 32);
+    this.toastContainer.setAlpha(1);
     this.toastTimer = this.time.delayedCall(1000, () => {
-      if (!this.toastText || !this.toastText.scene) return;
+      if (!this.toastContainer || !this.toastContainer.scene) return;
       this.tweens.add({
-        targets: this.toastText,
+        targets: this.toastContainer,
         alpha: 0,
         duration: 250
       });
