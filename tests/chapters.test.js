@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LEVELS } from '../src/core/levels.js';
 import { parseLevel } from '../src/core/LevelParser.js';
-import { ChapterManager } from '../src/core/ChapterManager.js';
+import { ChapterManager, computeStars } from '../src/core/ChapterManager.js';
 import { Playback } from '../src/core/Playback.js';
-import { RULES } from '../src/config.js';
+import { RULES, TICK_RATE } from '../src/config.js';
 
 function input(opts = {}) {
   return {
@@ -145,4 +145,24 @@ test('death restarts same chapter without changing echoes or chapter number, and
   const blocked = mgr.tick(input({ commit: true }));
   assert.notEqual(blocked.event, 'committed');
   assert.equal(mgr.chapterNumber, 6);
+});
+
+test('R5 auto-commit at loopSeconds and R10 star thresholds', () => {
+  const level = parseLevel(LEVELS[0]); // loopSeconds 12 -> 720 ticks, par 2
+  const mgr = new ChapterManager(level, { readyTicks: 0, deathTicks: 0 });
+  const totalTicks = level.loopSeconds * TICK_RATE;
+
+  let lastRes = null;
+  for (let t = 0; t < totalTicks; t++) {
+    lastRes = mgr.tick(input());
+  }
+  assert.equal(lastRes.event, 'auto_committed');
+  assert.equal(mgr.chapterNumber, 2);
+  assert.equal(mgr.echoes.length, 1);
+  assert.equal(mgr.echoes[0].length, totalTicks);
+
+  assert.equal(computeStars(1, 2), 3);
+  assert.equal(computeStars(2, 2), 3);
+  assert.equal(computeStars(3, 2), 2);
+  assert.equal(computeStars(4, 2), 1);
 });
