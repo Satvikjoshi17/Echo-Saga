@@ -42,8 +42,8 @@ export default class HudScene extends Phaser.Scene {
     this.padSegments = [];
     this.lastEchoCount = -1;
     this.pulseTime = 0;
+    this.introTimer = null;
 
-    // Top band (row 0, y=0..40)
     this.levelNameText = this.add
       .text(16, 20, `LVL ${this.parsedLevel.id}: ${this.parsedLevel.name.toUpperCase()}`, {
         fontFamily: FONT_FAMILY,
@@ -79,7 +79,6 @@ export default class HudScene extends Phaser.Scene {
       })
       .setOrigin(1, 0.5);
 
-    // Contextual hint banner
     this.hintBg = this.add
       .rectangle(CANVAS_WIDTH / 2, 58, 760, 28, hexToInt(PALETTE.bgDeep), 0.84)
       .setStrokeStyle(1, hexToInt(PALETTE.cyan), 0.65)
@@ -94,7 +93,29 @@ export default class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setVisible(false);
 
-    // Ready banner
+    // Per-level intro banner (2 seconds at level start)
+    this.introContainer = this.add.container(CANVAS_WIDTH / 2, 126).setDepth(120).setAlpha(0);
+    const introBg = this.add
+      .rectangle(0, 0, 860, 74, hexToInt(PALETTE.bgDeep), 0.92)
+      .setStrokeStyle(2, hexToInt(PALETTE.orange), 0.9);
+    const introChapter = this.add
+      .text(0, -16, `${this.parsedLevel.chapterTitle.toUpperCase()} — ${this.parsedLevel.name.toUpperCase()}`, {
+        fontFamily: FONT_FAMILY,
+        fontSize: '13px',
+        color: PALETTE.orange
+      })
+      .setOrigin(0.5);
+    const introBody = this.add
+      .text(0, 14, this.parsedLevel.intro, {
+        fontFamily: FONT_FAMILY,
+        fontSize: '10px',
+        color: PALETTE.white,
+        align: 'center',
+        wordWrap: { width: 820 }
+      })
+      .setOrigin(0.5);
+    this.introContainer.add([introBg, introChapter, introBody]);
+
     this.readyText = this.add
       .text(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 80, '', {
         fontFamily: FONT_FAMILY,
@@ -106,7 +127,6 @@ export default class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setVisible(false);
 
-    // Bottom band timeline (rows 16-17, y=640..720)
     this.add
       .text(TIMELINE_X - 12, TIMELINE_Y + TIMELINE_H / 2, 'TIMELINE', {
         fontFamily: FONT_FAMILY,
@@ -148,13 +168,35 @@ export default class HudScene extends Phaser.Scene {
     this._onToggleHint = () => {
       this.hintToggled = !this.hintToggled;
     };
+    this._onShowIntro = () => this._showIntroBanner();
 
     if (this.emitter) {
       this.emitter.on('hud:update', this._onHudUpdate);
       this.emitter.on('hud:toggleHint', this._onToggleHint);
+      this.emitter.on('hud:intro', this._onShowIntro);
     }
 
+    this._showIntroBanner();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
+  }
+
+  _showIntroBanner() {
+    if (!this.introContainer) return;
+    if (this.introTimer) {
+      this.introTimer.remove(false);
+      this.introTimer = null;
+    }
+    this.tweens.killTweensOf(this.introContainer);
+    this.introContainer.setAlpha(1);
+    this.introTimer = this.time.delayedCall(2000, () => {
+      if (!this.introContainer || !this.introContainer.scene) return;
+      this.tweens.add({
+        targets: this.introContainer,
+        alpha: 0,
+        duration: 300,
+        ease: 'Sine.easeOut'
+      });
+    });
   }
 
   _recomputePadWindows(echoes, maxLoopTicks, padDurationTicks) {
@@ -223,13 +265,11 @@ export default class HudScene extends Phaser.Scene {
         const color = hexToInt(ECHO_COLORS[i % ECHO_COLORS.length]);
         g.fillStyle(color, 0.85);
         g.fillRect(TIMELINE_X + 1, y, Math.max(1, w - 2), Math.max(2, laneH - 1));
-        // Bright end-marker at the tick where echo stopped
         g.fillStyle(hexToInt(PALETTE.white), 0.95);
         g.fillRect(TIMELINE_X + w - 2, TIMELINE_Y + 1, 2, TIMELINE_H - 2);
       }
     }
 
-    // Pad active windows along bottom edge of timeline bar
     if (this.padSegments.length > 0) {
       g.fillStyle(hexToInt(PALETTE.orange), 1);
       for (const seg of this.padSegments) {
@@ -243,7 +283,6 @@ export default class HudScene extends Phaser.Scene {
   _applySnapshot(s) {
     this.chapterLabel.setText(`CHAPTER ${toRoman(s.chapterNumber)} / PAR ${this.parsedLevel.par}`);
 
-    // Update pips
     for (let i = 0; i < this.pipCircles.length; i++) {
       const pip = this.pipCircles[i];
       if (i < s.echoes.length) {
@@ -261,7 +300,6 @@ export default class HudScene extends Phaser.Scene {
       }
     }
 
-    // Redraw timeline echo segments only when echo count changes
     if (this.lastEchoCount !== s.echoes.length) {
       this.lastEchoCount = s.echoes.length;
       this._redrawStaticTimeline(s.echoes, s.maxLoopTicks, s.padDurationTicks);
@@ -286,7 +324,6 @@ export default class HudScene extends Phaser.Scene {
       this.controlsText.setColor(PALETTE.white);
     }
 
-    // Ready banner
     if (s.isReady) {
       this.readyText.setText(`CHAPTER ${toRoman(s.chapterNumber)}`);
       this.readyText.setVisible(true);
@@ -294,7 +331,6 @@ export default class HudScene extends Phaser.Scene {
       this.readyText.setVisible(false);
     }
 
-    // Contextual hint logic
     let prompt = '';
     if (this.hintToggled || s.chapterRetries >= 3) {
       prompt = this.parsedLevel.hint;
@@ -327,9 +363,14 @@ export default class HudScene extends Phaser.Scene {
   }
 
   cleanup() {
+    if (this.introTimer) {
+      this.introTimer.remove(false);
+      this.introTimer = null;
+    }
     if (this.emitter) {
       this.emitter.off('hud:update', this._onHudUpdate);
       this.emitter.off('hud:toggleHint', this._onToggleHint);
+      this.emitter.off('hud:intro', this._onShowIntro);
       this.emitter = null;
     }
   }

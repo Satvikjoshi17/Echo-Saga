@@ -1,9 +1,230 @@
 import Phaser from 'phaser';
+import { CANVAS_WIDTH, CANVAS_HEIGHT, PALETTE, FONT_FAMILY } from '../config.js';
+import { LEVELS } from '../core/levels.js';
+import { loadSaveData } from '../systems/Storage.js';
+import { audioSynth } from '../systems/AudioSynth.js';
+
+function hexToInt(hex) {
+  return Number.parseInt(hex.slice(1), 16);
+}
 
 export default class LevelSelectScene extends Phaser.Scene {
   constructor() {
     super('LevelSelectScene');
   }
 
-  create() {}
+  create() {
+    const cx = CANVAS_WIDTH / 2;
+    this.cameras.main.setBackgroundColor(PALETTE.bgDeep);
+
+    this.saveData = loadSaveData();
+    this.selectedIdx = Math.min(LEVELS.length - 1, Math.max(0, this.saveData.unlocked - 1));
+
+    this.add
+      .text(cx, 62, 'SELECT CHAPTER', {
+        fontFamily: FONT_FAMILY,
+        fontSize: '28px',
+        color: PALETTE.orange,
+        stroke: PALETTE.white,
+        strokeThickness: 3
+      })
+      .setOrigin(0.5);
+
+    this.cards = [];
+    const cols = 3;
+    const cardW = 340;
+    const cardH = 178;
+    const gapX = 36;
+    const gapY = 34;
+    const startX = cx - (cardW + gapX);
+    const startY = 230;
+
+    LEVELS.forEach((lvl, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const x = startX + col * (cardW + gapX);
+      const y = startY + row * (cardH + gapY);
+
+      const unlocked = lvl.id <= this.saveData.unlocked;
+      const stars = Number(this.saveData.stars[lvl.id] || 0);
+      const bestChap = this.saveData.bestChapters[lvl.id];
+
+      const bg = this.add
+        .rectangle(x, y, cardW, cardH, hexToInt(PALETTE.bgMid), unlocked ? 0.95 : 0.55)
+        .setStrokeStyle(2, hexToInt(PALETTE.cyan), unlocked ? 0.7 : 0.25);
+
+      if (unlocked) {
+        bg.setInteractive({ useHandCursor: true });
+        bg.on('pointerover', () => {
+          this.selectedIdx = idx;
+          this._refreshSelection();
+        });
+        bg.on('pointerdown', () => {
+          audioSynth.resume();
+          audioSynth.play('ui_click');
+          this.scene.start('GameScene', { levelIndex: idx });
+        });
+      }
+
+      this.add
+        .text(x - cardW / 2 + 16, y - cardH / 2 + 16, `0${lvl.id}`, {
+          fontFamily: FONT_FAMILY,
+          fontSize: '18px',
+          color: unlocked ? PALETTE.cyan : '#5c6499'
+        })
+        .setOrigin(0, 0);
+
+      this.add
+        .text(x + cardW / 2 - 16, y - cardH / 2 + 20, `PAR ${lvl.par}`, {
+          fontFamily: FONT_FAMILY,
+          fontSize: '10px',
+          color: unlocked ? PALETTE.white : '#5c6499'
+        })
+        .setOrigin(1, 0);
+
+      this.add
+        .text(x, y - 16, lvl.name.toUpperCase(), {
+          fontFamily: FONT_FAMILY,
+          fontSize: '14px',
+          color: unlocked ? PALETTE.white : '#6e76a8',
+          align: 'center',
+          wordWrap: { width: cardW - 28 }
+        })
+        .setOrigin(0.5);
+
+      if (unlocked) {
+        const starStr = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+        this.add
+          .text(x, y + 26, starStr, {
+            fontFamily: FONT_FAMILY,
+            fontSize: '20px',
+            color: stars > 0 ? PALETTE.orange : '#50598a'
+          })
+          .setOrigin(0.5);
+
+        const bestLabel =
+          typeof bestChap === 'number' ? `BEST: ${bestChap} CH` : lvl.chapterTitle.toUpperCase();
+        this.add
+          .text(x, y + 60, bestLabel, {
+            fontFamily: FONT_FAMILY,
+            fontSize: '9px',
+            color: PALETTE.cyan
+          })
+          .setOrigin(0.5);
+      } else {
+        // Drawn pixel lock icon
+        const lockGfx = this.add.graphics();
+        lockGfx.lineStyle(3, 0x7c84b8, 1);
+        lockGfx.strokeRect(x - 10, y + 18, 20, 16);
+        lockGfx.beginPath();
+        lockGfx.arc(x, y + 18, 7, Math.PI, 0, false);
+        lockGfx.strokePath();
+
+        this.add
+          .text(x, y + 54, 'LOCKED', {
+            fontFamily: FONT_FAMILY,
+            fontSize: '11px',
+            color: '#7c84b8'
+          })
+          .setOrigin(0.5);
+      }
+
+      this.cards.push({ bg, unlocked, idx });
+    });
+
+    // Back button (index 6 in keyboard nav)
+    const backBtn = this.add
+      .rectangle(cx, CANVAS_HEIGHT - 74, 240, 44, hexToInt(PALETTE.bgMid), 0.95)
+      .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.7)
+      .setInteractive({ useHandCursor: true });
+    const backTxt = this.add
+      .text(cx, CANVAS_HEIGHT - 74, 'BACK', {
+        fontFamily: FONT_FAMILY,
+        fontSize: '14px',
+        color: PALETTE.white
+      })
+      .setOrigin(0.5);
+
+    backBtn.on('pointerover', () => {
+      this.selectedIdx = LEVELS.length;
+      this._refreshSelection();
+    });
+    backBtn.on('pointerdown', () => {
+      audioSynth.play('ui_click');
+      this.scene.start('TitleScene');
+    });
+    this.backItem = { box: backBtn, txt: backTxt };
+
+    this.add
+      .text(cx, CANVAS_HEIGHT - 24, 'ARROWS: NAVIGATE   ENTER/SPACE: PLAY   ESC: BACK', {
+        fontFamily: FONT_FAMILY,
+        fontSize: '10px',
+        color: PALETTE.cyan
+      })
+      .setOrigin(0.5);
+
+    this._refreshSelection();
+
+    this._onKeyDown = (event) => {
+      audioSynth.resume();
+      const k = event.key;
+      if (k === 'Escape' || k === 'Backspace') {
+        audioSynth.play('ui_click');
+        this.scene.start('TitleScene');
+        return;
+      }
+      if (k === 'ArrowRight' || k === 'd' || k === 'D') {
+        this.selectedIdx = (this.selectedIdx + 1) % (LEVELS.length + 1);
+        audioSynth.play('ui_click');
+        this._refreshSelection();
+      } else if (k === 'ArrowLeft' || k === 'a' || k === 'A') {
+        this.selectedIdx = (this.selectedIdx + LEVELS.length) % (LEVELS.length + 1);
+        audioSynth.play('ui_click');
+        this._refreshSelection();
+      } else if (k === 'ArrowDown' || k === 's' || k === 'S') {
+        if (this.selectedIdx < 3) this.selectedIdx += 3;
+        else if (this.selectedIdx < 6) this.selectedIdx = 6;
+        else this.selectedIdx = 0;
+        audioSynth.play('ui_click');
+        this._refreshSelection();
+      } else if (k === 'ArrowUp' || k === 'w' || k === 'W') {
+        if (this.selectedIdx === 6) this.selectedIdx = 4;
+        else if (this.selectedIdx >= 3) this.selectedIdx -= 3;
+        else this.selectedIdx = 6;
+        audioSynth.play('ui_click');
+        this._refreshSelection();
+      } else if (k === 'Enter' || k === ' ') {
+        if (this.selectedIdx === LEVELS.length) {
+          audioSynth.play('ui_click');
+          this.scene.start('TitleScene');
+        } else {
+          const card = this.cards[this.selectedIdx];
+          if (card && card.unlocked) {
+            audioSynth.play('ui_click');
+            this.scene.start('GameScene', { levelIndex: card.idx });
+          }
+        }
+      }
+    };
+
+    this.input.keyboard.on('keydown', this._onKeyDown);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      if (this.input.keyboard && this._onKeyDown) {
+        this.input.keyboard.off('keydown', this._onKeyDown);
+      }
+    });
+  }
+
+  _refreshSelection() {
+    for (let i = 0; i < this.cards.length; i++) {
+      const card = this.cards[i];
+      const active = i === this.selectedIdx;
+      const stroke = active ? PALETTE.orange : PALETTE.cyan;
+      const alpha = active ? 1 : card.unlocked ? 0.65 : 0.25;
+      card.bg.setStrokeStyle(active ? 3 : 2, hexToInt(stroke), alpha);
+    }
+    const backActive = this.selectedIdx === LEVELS.length;
+    this.backItem.box.setStrokeStyle(2, hexToInt(backActive ? PALETTE.orange : PALETTE.cyan), 1);
+    this.backItem.txt.setColor(backActive ? PALETTE.orange : PALETTE.white);
+  }
 }

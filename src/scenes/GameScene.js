@@ -188,11 +188,13 @@ export default class GameScene extends Phaser.Scene {
           ECHO_COLORS[prevChapterIdx % ECHO_COLORS.length]
         );
         this._emitChapterStartEffects();
+      } else if (res.event === 'restart_level') {
+        this._emitChapterStartEffects();
+        this.hudEmitter.emit('hud:intro');
       } else if (
         res.event === 'death_respawn' ||
         res.event === 'retry' ||
-        res.event === 'undo' ||
-        res.event === 'restart_level'
+        res.event === 'undo'
       ) {
         this._emitChapterStartEffects();
       } else if (res.event === 'won') {

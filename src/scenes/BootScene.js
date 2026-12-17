@@ -1,6 +1,10 @@
 import Phaser from 'phaser';
 import { CANVAS_WIDTH, CANVAS_HEIGHT, PALETTE, FONT_FAMILY } from '../config.js';
 import { generateTextures } from '../render/Textures.js';
+import { loadSaveData } from '../systems/Storage.js';
+import { audioSynth } from '../systems/AudioSynth.js';
+import { LEVELS } from '../core/levels.js';
+import { validateAllLevels } from '../core/LevelParser.js';
 
 export default class BootScene extends Phaser.Scene {
   constructor() {
@@ -18,6 +22,17 @@ export default class BootScene extends Phaser.Scene {
         color: PALETTE.cyan
       })
       .setOrigin(0.5);
+
+    try {
+      validateAllLevels(LEVELS);
+    } catch (err) {
+      console.error('Level validation failed at boot:', err);
+    }
+
+    const save = loadSaveData();
+    this.registry.set('muted', save.muted);
+    this.registry.set('reduceEffects', save.reduceEffects);
+    audioSynth.setMuted(save.muted);
 
     try {
       if (typeof document !== 'undefined' && document.fonts && document.fonts.load) {
