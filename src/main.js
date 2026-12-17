@@ -1,0 +1,45 @@
+import '@fontsource/press-start-2p';
+import Phaser from 'phaser';
+import { CANVAS_WIDTH, CANVAS_HEIGHT, PALETTE } from './config.js';
+import BootScene from './scenes/BootScene.js';
+import TitleScene from './scenes/TitleScene.js';
+import HowToPlayScene from './scenes/HowToPlayScene.js';
+import LevelSelectScene from './scenes/LevelSelectScene.js';
+import GameScene from './scenes/GameScene.js';
+import HudScene from './scenes/HudScene.js';
+import PauseScene from './scenes/PauseScene.js';
+import ReplayScene from './scenes/ReplayScene.js';
+import EndingScene from './scenes/EndingScene.js';
+
+const config = {
+  type: Phaser.AUTO,
+  parent: 'game',
+  width: CANVAS_WIDTH,
+  height: CANVAS_HEIGHT,
+  backgroundColor: PALETTE.bgDeep,
+  transparent: false,
+  pixelArt: true,
+  roundPixels: true,
+  antialias: false,
+  scale: {
+    mode: Phaser.Scale.FIT,
+    autoCenter: Phaser.Scale.CENTER_BOTH,
+    width: CANVAS_WIDTH,
+    height: CANVAS_HEIGHT
+  },
+  scene: [
+    BootScene,
+    TitleScene,
+    HowToPlayScene,
+    LevelSelectScene,
+    GameScene,
+    HudScene,
+    PauseScene,
+    ReplayScene,
+    EndingScene
+  ]
+};
+
+const game = new Phaser.Game(config);
+
+export default game;
