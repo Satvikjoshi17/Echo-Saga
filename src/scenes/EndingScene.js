@@ -1,9 +1,204 @@
 import Phaser from 'phaser';
+import { CANVAS_WIDTH, CANVAS_HEIGHT, PALETTE, FONT_FAMILY } from '../config.js';
+import { LEVELS } from '../core/levels.js';
+import { loadSaveData } from '../systems/Storage.js';
+import { buildEndingShareText, copyToClipboard } from '../systems/Share.js';
+import { audioSynth } from '../systems/AudioSynth.js';
+
+function hexToInt(hex) {
+  return Number.parseInt(hex.slice(1), 16);
+}
 
 export default class EndingScene extends Phaser.Scene {
   constructor() {
     super('EndingScene');
   }
 
-  create() {}
+  create() {
+    const cx = CANVAS_WIDTH / 2;
+    this.cameras.main.setBackgroundColor(PALETTE.bgDeep);
+
+    const save = loadSaveData();
+    let totalStars = 0;
+    let totalChapters = 0;
+    let totalPar = 0;
+
+    for (const lvl of LEVELS) {
+      totalStars += Number(save.stars[lvl.id] || 0);
+      totalChapters += Number(save.bestChapters[lvl.id] || lvl.par);
+      totalPar += lvl.par;
+    }
+
+    this.add
+      .rectangle(cx, CANVAS_HEIGHT / 2, CANVAS_WIDTH - 64, CANVAS_HEIGHT - 64)
+      .setStrokeStyle(2, hexToInt(PALETTE.orange), 0.7);
+
+    this.add
+      .text(cx, 110, 'THE SAGA IS WRITTEN', {
+        fontFamily: FONT_FAMILY,
+        fontSize: '36px',
+        color: PALETTE.orange,
+        stroke: PALETTE.white,
+        strokeThickness: 4
+      })
+      .setOrigin(0.5);
+
+    this.add
+      .text(cx, 174, 'Every echo remembered. Every gate unsealed.', {
+        fontFamily: FONT_FAMILY,
+        fontSize: '13px',
+        color: PALETTE.cyan
+      })
+      .setOrigin(0.5);
+
+    this.add
+      .text(cx, 236, `TOTAL STARS: ${totalStars} / ${LEVELS.length * 3}    TOTAL CHAPTERS: ${totalChapters} (PAR ${totalPar})`, {
+        fontFamily: FONT_FAMILY,
+        fontSize: '13px',
+        color: PALETTE.white
+      })
+      .setOrigin(0.5);
+
+    // Compact per-level scorecard
+    const cardY = 382;
+    this.add
+      .rectangle(cx, cardY, 820, 224, hexToInt(PALETTE.bgMid), 0.9)
+      .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.6);
+
+    LEVELS.forEach((lvl, i) => {
+      const y = cardY - 82 + i * 32;
+      const st = Number(save.stars[lvl.id] || 0);
+      const ch = save.bestChapters[lvl.id] ?? '-';
+      const starsStr = '★'.repeat(st) + '☆'.repeat(3 - st);
+
+      this.add
+        .text(cx - 370, y, `${lvl.id}. ${lvl.name.toUpperCase()}`, {
+          fontFamily: FONT_FAMILY,
+          fontSize: '11px',
+          color: PALETTE.white
+        })
+        .setOrigin(0, 0.5);
+
+      this.add
+        .text(cx + 120, y, `${ch} CH (PAR ${lvl.par})`, {
+          fontFamily: FONT_FAMILY,
+          fontSize: '10px',
+          color: PALETTE.cyan
+        })
+        .setOrigin(0.5, 0.5);
+
+      this.add
+        .text(cx + 370, y, starsStr, {
+          fontFamily: FONT_FAMILY,
+          fontSize: '14px',
+          color: st > 0 ? PALETTE.orange : '#50598a'
+        })
+        .setOrigin(1, 0.5);
+    });
+
+    const btnDefs = [
+      {
+        label: 'SHARE SAGA',
+        action: async () => {
+          const text = buildEndingShareText({
+            totalStars,
+            maxStars: LEVELS.length * 3,
+            totalChapters,
+            totalPar
+          });
+          const ok = await copyToClipboard(text);
+          if (this.statusText && this.statusText.scene) {
+            this.statusText.setText(ok ? 'COPIED TO CLIPBOARD!' : 'COPY FAILED');
+          }
+        }
+      },
+      {
+        label: 'LEVELS',
+        action: () => this.scene.start('LevelSelectScene')
+      },
+      {
+        label: 'TITLE',
+        action: () => this.scene.start('TitleScene')
+      }
+    ];
+
+    this.selectedIdx = 0;
+    this.buttons = [];
+    const btnY = 564;
+    const spacing = 240;
+    const startX = cx - spacing;
+
+    btnDefs.forEach((def, idx) => {
+      const bx = startX + idx * spacing;
+      const box = this.add
+        .rectangle(bx, btnY, 200, 44, hexToInt(PALETTE.bgMid), 0.95)
+        .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.75)
+        .setInteractive({ useHandCursor: true });
+
+      const txt = this.add
+        .text(bx, btnY, def.label, {
+          fontFamily: FONT_FAMILY,
+          fontSize: '12px',
+          color: PALETTE.white
+        })
+        .setOrigin(0.5);
+
+      box.on('pointerover', () => {
+        this.selectedIdx = idx;
+        this._refreshButtons();
+      });
+      box.on('pointerdown', () => {
+        audioSynth.resume();
+        audioSynth.play('ui_click');
+        def.action();
+      });
+
+      this.buttons.push({ box, txt, def });
+    });
+
+    this.statusText = this.add
+      .text(cx, 620, '', {
+        fontFamily: FONT_FAMILY,
+        fontSize: '11px',
+        color: PALETTE.grassTop
+      })
+      .setOrigin(0.5);
+
+    this._refreshButtons();
+
+    this._onKeyDown = (event) => {
+      const k = event.key;
+      if (k === 'ArrowLeft' || k === 'a' || k === 'A') {
+        this.selectedIdx = (this.selectedIdx + this.buttons.length - 1) % this.buttons.length;
+        audioSynth.play('ui_click');
+        this._refreshButtons();
+      } else if (k === 'ArrowRight' || k === 'd' || k === 'D') {
+        this.selectedIdx = (this.selectedIdx + 1) % this.buttons.length;
+        audioSynth.play('ui_click');
+        this._refreshButtons();
+      } else if (k === 'Enter' || k === ' ') {
+        audioSynth.play('ui_click');
+        this.buttons[this.selectedIdx].def.action();
+      } else if (k === 'Escape') {
+        audioSynth.play('ui_click');
+        this.scene.start('TitleScene');
+      }
+    };
+    this.input.keyboard.on('keydown', this._onKeyDown);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      if (this.input.keyboard && this._onKeyDown) {
+        this.input.keyboard.off('keydown', this._onKeyDown);
+      }
+    });
+  }
+
+  _refreshButtons() {
+    for (let i = 0; i < this.buttons.length; i++) {
+      const b = this.buttons[i];
+      const active = i === this.selectedIdx;
+      b.box.setStrokeStyle(2, hexToInt(active ? PALETTE.orange : PALETTE.cyan), 1);
+      b.box.setFillStyle(hexToInt(active ? PALETTE.stone : PALETTE.bgMid), 0.95);
+      b.txt.setColor(active ? PALETTE.orange : PALETTE.white);
+    }
+  }
 }

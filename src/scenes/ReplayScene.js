@@ -1,5 +1,31 @@
 import Phaser from 'phaser';
-import { CANVAS_WIDTH, CANVAS_HEIGHT, PALETTE, FONT_FAMILY } from '../config.js';
+import {
+  CANVAS_WIDTH,
+  CANVAS_HEIGHT,
+  TICK_MS,
+  MAX_CATCHUP_TICKS,
+  MAX_DELTA_MS,
+  PALETTE,
+  ECHO_COLORS,
+  FONT_FAMILY
+} from '../config.js';
+import { LEVELS } from '../core/levels.js';
+import { parseLevel } from '../core/LevelParser.js';
+import { Playback } from '../core/Playback.js';
+import { toRoman } from '../core/ChapterManager.js';
+import { LevelRenderer } from '../render/LevelRenderer.js';
+import { ActorSprites } from '../render/ActorSprites.js';
+import { audioSynth } from '../systems/AudioSynth.js';
+import { buildShareText, copyToClipboard } from '../systems/Share.js';
+
+function hexToInt(hex) {
+  return Number.parseInt(hex.slice(1), 16);
+}
+
+const LANE_X = 140;
+const LANE_W = 1000;
+const LANE_TOP = 646;
+const LANE_BOTTOM = 712;
 
 export default class ReplayScene extends Phaser.Scene {
   constructor() {
@@ -8,58 +34,312 @@ export default class ReplayScene extends Phaser.Scene {
 
   init(data) {
     this.levelIndex = typeof data?.levelIndex === 'number' ? data.levelIndex : 0;
-    this.parsedLevel = data?.parsedLevel || null;
+    this.parsedLevel = data?.parsedLevel || parseLevel(LEVELS[this.levelIndex] || LEVELS[0]);
     this.recordings = data?.recordings || [];
     this.chaptersUsed = data?.chaptersUsed || this.recordings.length || 1;
     this.stars = data?.stars || 1;
   }
 
   create() {
-    const cx = CANVAS_WIDTH / 2;
-    const cy = CANVAS_HEIGHT / 2;
     this.cameras.main.setBackgroundColor(PALETTE.bgDeep);
 
-    const name = this.parsedLevel ? this.parsedLevel.name : 'Level';
-    const par = this.parsedLevel ? this.parsedLevel.par : 2;
-    const starsStr = '★'.repeat(this.stars) + '☆'.repeat(3 - this.stars);
+    this.playback = new Playback(this.parsedLevel, this.recordings);
+    this.levelRenderer = new LevelRenderer(this, this.parsedLevel);
+    this.actorSprites = new ActorSprites(this, { showHero: false });
+
+    this.accumulator = 0;
+    this.loopPauseMs = 0;
+    this.starTimers = [];
+
+    this._createLaneTimeline();
+    this._createSummaryCard();
+
+    this.levelRenderer.sync(this.playback.worldState, this.playback.padDurationTicks, 0);
+    this.actorSprites.syncEchoes(this.recordings, 0, true);
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
+  }
+
+  _createLaneTimeline() {
+    const count = Math.max(1, this.recordings.length);
+    const totalH = LANE_BOTTOM - LANE_TOP;
+    const laneH = Math.max(5, Math.min(12, Math.floor((totalH - 6) / count)));
+    const gap = Math.max(1, Math.floor((totalH - laneH * count) / (count + 1)));
 
     this.add
-      .text(cx, cy - 80, 'CHAPTER SUMMARY', {
+      .rectangle(LANE_X - 8, LANE_TOP - 4, LANE_W + 16, totalH + 8, hexToInt(PALETTE.bgDeep), 0.9)
+      .setOrigin(0, 0)
+      .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.7)
+      .setDepth(95);
+
+    this.add
+      .text(LANE_X - 16, LANE_TOP + totalH / 2, 'SAGA', {
         fontFamily: FONT_FAMILY,
-        fontSize: '26px',
+        fontSize: '10px',
         color: PALETTE.orange
       })
-      .setOrigin(0.5);
+      .setOrigin(1, 0.5)
+      .setDepth(96);
+
+    const maxTicks = Math.max(1, this.playback.maxTicks);
+    for (let i = 0; i < this.recordings.length; i++) {
+      const y = LANE_TOP + gap + i * (laneH + gap);
+      const ratio = Math.min(1, this.recordings[i].length / maxTicks);
+      const barW = Math.max(4, Math.round(LANE_W * ratio));
+      const colorHex = ECHO_COLORS[i % ECHO_COLORS.length];
+
+      this.add
+        .text(LANE_X - 14, y + laneH / 2, toRoman(i + 1), {
+          fontFamily: FONT_FAMILY,
+          fontSize: '8px',
+          color: colorHex
+        })
+        .setOrigin(1, 0.5)
+        .setDepth(96);
+
+      this.add
+        .rectangle(LANE_X, y, LANE_W, laneH, hexToInt(PALETTE.bgMid), 0.6)
+        .setOrigin(0, 0)
+        .setDepth(96);
+
+      this.add
+        .rectangle(LANE_X, y, barW, laneH, hexToInt(colorHex), 0.9)
+        .setOrigin(0, 0)
+        .setDepth(97);
+    }
+
+    this.playhead = this.add
+      .rectangle(LANE_X, LANE_TOP - 4, 3, totalH + 8, hexToInt(PALETTE.white), 1)
+      .setOrigin(0.5, 0)
+      .setDepth(99);
+  }
+
+  _createSummaryCard() {
+    const cx = CANVAS_WIDTH / 2;
+    const cardY = 148;
 
     this.add
-      .text(cx, cy - 20, `${name} - ${this.chaptersUsed} chapters (par ${par})`, {
-        fontFamily: FONT_FAMILY,
-        fontSize: '14px',
-        color: PALETTE.white
-      })
-      .setOrigin(0.5);
+      .rectangle(cx, cardY, 720, 206, hexToInt(PALETTE.bgDeep), 0.9)
+      .setStrokeStyle(2, hexToInt(PALETTE.orange), 0.9)
+      .setDepth(100);
 
     this.add
-      .text(cx, cy + 32, starsStr, {
+      .text(cx, cardY - 76, 'CHAPTER SUMMARY', {
         fontFamily: FONT_FAMILY,
-        fontSize: '32px',
+        fontSize: '20px',
         color: PALETTE.orange
-      })
-      .setOrigin(0.5);
-
-    const replayBtn = this.add
-      .text(cx, cy + 120, '[ PLAY AGAIN ]', {
-        fontFamily: FONT_FAMILY,
-        fontSize: '16px',
-        color: PALETTE.cyan,
-        backgroundColor: PALETTE.bgMid,
-        padding: { x: 16, y: 10 }
       })
       .setOrigin(0.5)
-      .setInteractive({ useHandCursor: true });
+      .setDepth(101);
 
-    replayBtn.on('pointerdown', () => {
-      this.scene.start('GameScene', { levelIndex: this.levelIndex });
+    this.add
+      .text(
+        cx,
+        cardY - 44,
+        `${this.parsedLevel.name} - ${this.chaptersUsed} chapters (par ${this.parsedLevel.par})`,
+        {
+          fontFamily: FONT_FAMILY,
+          fontSize: '12px',
+          color: PALETTE.white
+        }
+      )
+      .setOrigin(0.5)
+      .setDepth(101);
+
+    // Animated star row
+    this.starIcons = [];
+    for (let i = 0; i < 3; i++) {
+      const earned = i < this.stars;
+      const star = this.add
+        .text(cx + (i - 1) * 56, cardY + 2, earned ? '★' : '☆', {
+          fontFamily: FONT_FAMILY,
+          fontSize: '30px',
+          color: earned ? PALETTE.orange : '#4e568a'
+        })
+        .setOrigin(0.5)
+        .setScale(earned ? 0.01 : 1)
+        .setDepth(102);
+      this.starIcons.push(star);
+
+      if (earned) {
+        const timer = this.time.delayedCall(260 + i * 240, () => {
+          if (!star.scene) return;
+          audioSynth.play('star', i);
+          this.tweens.add({
+            targets: star,
+            scale: 1,
+            duration: 280,
+            ease: 'Back.easeOut'
+          });
+        });
+        this.starTimers.push(timer);
+      }
+    }
+
+    const isLastLevel = this.levelIndex >= LEVELS.length - 1;
+    const buttonDefs = [
+      {
+        label: isLastLevel ? 'FINISH SAGA' : 'NEXT LEVEL',
+        action: () => {
+          if (isLastLevel) {
+            this.scene.start('EndingScene');
+          } else {
+            this.scene.start('GameScene', { levelIndex: this.levelIndex + 1 });
+          }
+        }
+      },
+      {
+        label: 'REPLAY',
+        action: () => this.scene.start('GameScene', { levelIndex: this.levelIndex })
+      },
+      {
+        label: 'LEVELS',
+        action: () => this.scene.start('LevelSelectScene')
+      },
+      {
+        label: 'SHARE',
+        action: () => this._handleShare()
+      }
+    ];
+
+    this.selectedBtn = 0;
+    this.buttons = [];
+    const btnW = 152;
+    const btnGap = 16;
+    const totalBtnsW = buttonDefs.length * btnW + (buttonDefs.length - 1) * btnGap;
+    const startBtnX = cx - totalBtnsW / 2 + btnW / 2;
+    const btnY = cardY + 66;
+
+    buttonDefs.forEach((def, idx) => {
+      const bx = startBtnX + idx * (btnW + btnGap);
+      const box = this.add
+        .rectangle(bx, btnY, btnW, 38, hexToInt(PALETTE.bgMid), 0.96)
+        .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.75)
+        .setDepth(101)
+        .setInteractive({ useHandCursor: true });
+
+      const txt = this.add
+        .text(bx, btnY, def.label, {
+          fontFamily: FONT_FAMILY,
+          fontSize: '10px',
+          color: PALETTE.white
+        })
+        .setOrigin(0.5)
+        .setDepth(102);
+
+      box.on('pointerover', () => {
+        this.selectedBtn = idx;
+        this._refreshButtons();
+      });
+      box.on('pointerdown', () => {
+        audioSynth.resume();
+        audioSynth.play('ui_click');
+        def.action();
+      });
+
+      this.buttons.push({ box, txt, def });
     });
+
+    this.shareStatusText = this.add
+      .text(cx, cardY + 118, '', {
+        fontFamily: FONT_FAMILY,
+        fontSize: '10px',
+        color: PALETTE.grassTop
+      })
+      .setOrigin(0.5)
+      .setDepth(103);
+
+    this._refreshButtons();
+
+    this._onKeyDown = (event) => {
+      audioSynth.resume();
+      const k = event.key;
+      if (k === 'ArrowLeft' || k === 'a' || k === 'A') {
+        this.selectedBtn = (this.selectedBtn + this.buttons.length - 1) % this.buttons.length;
+        audioSynth.play('ui_click');
+        this._refreshButtons();
+      } else if (k === 'ArrowRight' || k === 'd' || k === 'D') {
+        this.selectedBtn = (this.selectedBtn + 1) % this.buttons.length;
+        audioSynth.play('ui_click');
+        this._refreshButtons();
+      } else if (k === 'Enter' || k === ' ') {
+        audioSynth.play('ui_click');
+        this.buttons[this.selectedBtn].def.action();
+      } else if (k === 'Escape') {
+        audioSynth.play('ui_click');
+        this.scene.start('LevelSelectScene');
+      }
+    };
+    this.input.keyboard.on('keydown', this._onKeyDown);
+  }
+
+  async _handleShare() {
+    const shareText = buildShareText({
+      levelNumber: this.parsedLevel.id,
+      levelName: this.parsedLevel.name,
+      stars: this.stars,
+      chaptersUsed: this.chaptersUsed,
+      par: this.parsedLevel.par
+    });
+    const ok = await copyToClipboard(shareText);
+    if (this.shareStatusText && this.shareStatusText.scene) {
+      this.shareStatusText.setText(ok ? 'COPIED SHARE CARD TO CLIPBOARD!' : 'COPY FAILED - TRY MANUAL');
+    }
+  }
+
+  _refreshButtons() {
+    for (let i = 0; i < this.buttons.length; i++) {
+      const b = this.buttons[i];
+      const active = i === this.selectedBtn;
+      b.box.setStrokeStyle(2, hexToInt(active ? PALETTE.orange : PALETTE.cyan), active ? 1 : 0.65);
+      b.box.setFillStyle(hexToInt(active ? PALETTE.stone : PALETTE.bgMid), 0.96);
+      b.txt.setColor(active ? PALETTE.orange : PALETTE.white);
+    }
+  }
+
+  update(_time, delta) {
+    const clampedDelta = Math.min(delta, MAX_DELTA_MS);
+
+    if (this.playback.finished) {
+      this.loopPauseMs += clampedDelta;
+      if (this.loopPauseMs >= 1200) {
+        this.loopPauseMs = 0;
+        this.playback.reset();
+      }
+    } else {
+      this.accumulator += clampedDelta;
+      let steps = 0;
+      while (this.accumulator >= TICK_MS && steps < MAX_CATCHUP_TICKS && !this.playback.finished) {
+        this.playback.step();
+        this.accumulator -= TICK_MS;
+        steps++;
+      }
+    }
+
+    const displayTick = Math.max(0, this.playback.tickCount - 1);
+    this.levelRenderer.sync(this.playback.worldState, this.playback.padDurationTicks, clampedDelta / 1000);
+    this.actorSprites.syncEchoes(this.recordings, displayTick, true);
+
+    const ratio = Math.min(1, this.playback.tickCount / Math.max(1, this.playback.maxTicks));
+    this.playhead.x = LANE_X + Math.round(LANE_W * ratio);
+  }
+
+  cleanup() {
+    if (this.input.keyboard && this._onKeyDown) {
+      this.input.keyboard.off('keydown', this._onKeyDown);
+      this._onKeyDown = null;
+    }
+    for (const timer of this.starTimers) {
+      timer.remove(false);
+    }
+    this.starTimers.length = 0;
+    if (this.actorSprites) {
+      this.actorSprites.destroy();
+      this.actorSprites = null;
+    }
+    if (this.levelRenderer) {
+      this.levelRenderer.destroy();
+      this.levelRenderer = null;
+    }
   }
 }

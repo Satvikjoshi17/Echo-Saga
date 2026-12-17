@@ -4,6 +4,7 @@ import { LEVELS } from '../src/core/levels.js';
 import { parseLevel } from '../src/core/LevelParser.js';
 import { ChapterManager, computeStars } from '../src/core/ChapterManager.js';
 import { Playback } from '../src/core/Playback.js';
+import { buildShareText } from '../src/systems/Share.js';
 import { RULES, TICK_RATE } from '../src/config.js';
 
 function input(opts = {}) {
@@ -165,4 +166,32 @@ test('R5 auto-commit at loopSeconds and R10 star thresholds', () => {
   assert.equal(computeStars(2, 2), 3);
   assert.equal(computeStars(3, 2), 2);
   assert.equal(computeStars(4, 2), 1);
+});
+
+test('Share text matches exact format and chapter square emoji order', () => {
+  const txt = buildShareText({
+    levelNumber: 3,
+    levelName: 'Gatekeepers',
+    stars: 3,
+    chaptersUsed: 3,
+    par: 3,
+    url: 'https://example.com/echo-saga/'
+  });
+  assert.equal(
+    txt,
+    'ECHO SAGA - Level 3 "Gatekeepers"\n⭐⭐⭐  🟦🟪🟩 (3 chapters, par 3)\nhttps://example.com/echo-saga/'
+  );
+
+  const seven = buildShareText({
+    levelNumber: 6,
+    levelName: "Saga's End",
+    stars: 1,
+    chaptersUsed: 7,
+    par: 4,
+    url: 'https://example.com/'
+  });
+  assert.equal(
+    seven,
+    'ECHO SAGA - Level 6 "Saga\'s End"\n⭐  🟦🟪🟩🟧🟨⬜🟥 (7 chapters, par 4)\nhttps://example.com/'
+  );
 });
