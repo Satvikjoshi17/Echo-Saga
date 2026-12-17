@@ -84,7 +84,16 @@ export class ActorSprites {
         .setDepth(baseDepth + 0.5)
         .setVisible(false);
 
-      this.echoSlots.push({ sprite, trails, badge });
+      const crown = this.scene.add
+        .image(0, 0, 'echo_crown')
+        .setOrigin(0.5, 0.5)
+        .setDepth(baseDepth + 0.4)
+        .setTint(colorInt)
+        .setAlpha(0.92)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setVisible(false);
+
+      this.echoSlots.push({ sprite, trails, badge, crown, colorInt, cushionY: 0 });
     }
   }
 
@@ -119,16 +128,24 @@ export class ActorSprites {
     this.heroSprite.setScale(this.heroScaleX, this.heroScaleY);
   }
 
-  syncEchoes(recordings, tickCount, showTrails = true) {
+  syncEchoes(recordings, tickCount, showTrails = true, options) {
     const halfW = PHYSICS.playerBox.w / 2;
     const h = PHYSICS.playerBox.h;
     const count = Math.min(recordings.length, this.echoSlots.length);
+    const echoPlatforms = Boolean(options && options.echoPlatforms);
+    const ridingEchoIndex =
+      options && typeof options.ridingEchoIndex === 'number' ? options.ridingEchoIndex : -1;
+    const landedOnEcho = Boolean(options && options.landedOnEcho);
+    const dtSec = options && typeof options.dtSec === 'number' ? options.dtSec : 0;
+    const whiteInt = hexToInt(PALETTE.white);
 
     for (let i = 0; i < this.echoSlots.length; i++) {
       const slot = this.echoSlots[i];
       if (i >= count) {
         slot.sprite.setVisible(false);
         slot.badge.setVisible(false);
+        slot.crown.setVisible(false);
+        slot.cushionY = 0;
         for (let t = 0; t < slot.trails.length; t++) {
           slot.trails[t].setVisible(false);
         }
@@ -143,12 +160,33 @@ export class ActorSprites {
         slot.sprite.setTexture(key);
       }
 
+      if (landedOnEcho && ridingEchoIndex === i) {
+        slot.cushionY = 2.2;
+      } else if (slot.cushionY > 0.02) {
+        slot.cushionY += (0 - slot.cushionY) * Math.min(1, dtSec * 18);
+      } else {
+        slot.cushionY = 0;
+      }
+
+      const isRidden = echoPlatforms && ridingEchoIndex === i;
+
       // 1px expanded echo texture sits cleanly centered horizontally and 1px lower vertically
-      slot.sprite.setPosition(pose.x + halfW, pose.y + h + 1);
+      slot.sprite.setPosition(pose.x + halfW, pose.y + h + 1 + slot.cushionY);
       slot.sprite.setFlipX(pose.facing < 0);
+      slot.sprite.setAlpha(isRidden ? 0.78 : 0.6);
       slot.sprite.setVisible(true);
 
-      slot.badge.setPosition(pose.x + halfW, pose.y - 3);
+      if (echoPlatforms) {
+        slot.crown.setPosition(pose.x + halfW, pose.y + slot.cushionY);
+        slot.crown.setTint(isRidden ? whiteInt : slot.colorInt);
+        slot.crown.setAlpha(isRidden ? 1 : 0.9);
+        slot.crown.setScale(isRidden ? 1.08 : 1, isRidden ? 1.25 : 1);
+        slot.crown.setVisible(true);
+        slot.badge.setPosition(pose.x + halfW, pose.y - 5 + slot.cushionY);
+      } else {
+        slot.crown.setVisible(false);
+        slot.badge.setPosition(pose.x + halfW, pose.y - 3);
+      }
       slot.badge.setVisible(true);
 
       for (let t = 0; t < TRAIL_OFFSETS.length; t++) {
@@ -176,6 +214,7 @@ export class ActorSprites {
       const slot = this.echoSlots[i];
       slot.sprite.destroy();
       slot.badge.destroy();
+      slot.crown.destroy();
       for (let t = 0; t < slot.trails.length; t++) {
         slot.trails[t].destroy();
       }

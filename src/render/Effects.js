@@ -111,6 +111,40 @@ export class Effects {
     this._track(emitter, 380);
   }
 
+  playEchoLandBurst(x, y, colorHex) {
+    if (this.reduceEffects) return;
+    const echoCol = hexToInt(colorHex || PALETTE.cyan);
+    const emitter = this.scene.add.particles(x, y, 'pixel_4', {
+      speed: { min: 45, max: 145 },
+      angle: { min: 0, max: 360 },
+      scale: { start: 1.25, end: 0 },
+      alpha: { start: 1, end: 0 },
+      lifespan: 300,
+      tint: [echoCol, hexToInt(PALETTE.cyan), hexToInt(PALETTE.white)],
+      emitting: false
+    });
+    emitter.setDepth(76);
+    emitter.explode(9);
+    this._track(emitter, 350);
+  }
+
+  playEchoSpark(x, y, colorHex) {
+    if (this.reduceEffects) return;
+    const echoCol = hexToInt(colorHex || PALETTE.cyan);
+    const emitter = this.scene.add.particles(x, y, 'pixel_2', {
+      speed: { min: 15, max: 52 },
+      angle: { min: 170, max: 370 },
+      scale: { start: 1.1, end: 0 },
+      alpha: { start: 0.9, end: 0 },
+      lifespan: 210,
+      tint: [echoCol, hexToInt(PALETTE.white)],
+      emitting: false
+    });
+    emitter.setDepth(75);
+    emitter.explode(2);
+    this._track(emitter, 250);
+  }
+
   playDeath(x, y) {
     const emitter = this.scene.add.particles(x, y, 'pixel_4', {
       speed: { min: 60, max: 220 },

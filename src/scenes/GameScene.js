@@ -51,6 +51,13 @@ export default class GameScene extends Phaser.Scene {
     this.accumulator = 0;
     this.transitioning = false;
     this.prevAnimState = ANIM_STATES.IDLE;
+    this._landedOnEchoVisual = false;
+    this._echoSyncOpts = {
+      echoPlatforms: Boolean(this.parsedLevel.echoPlatforms),
+      ridingEchoIndex: -1,
+      landedOnEcho: false,
+      dtSec: 0
+    };
     this._hudSnapshot = {
       chapterNumber: 1,
       echoes: [],
@@ -149,7 +156,12 @@ export default class GameScene extends Phaser.Scene {
     this.levelRenderer.sync(sim.worldState, sim.padDurationTicks, dtSec);
     this.actorSprites.setHeroVisible(!mgr.isDying && !mgr.isWon);
     this.actorSprites.syncHero(sim.hero, sim.tickCount, dtSec);
-    this.actorSprites.syncEchoes(mgr.echoes, sim.tickCount, true);
+    this._echoSyncOpts.echoPlatforms = Boolean(this.parsedLevel.echoPlatforms);
+    this._echoSyncOpts.ridingEchoIndex = sim.ridingEchoIndex;
+    this._echoSyncOpts.landedOnEcho = this._landedOnEchoVisual;
+    this._echoSyncOpts.dtSec = dtSec;
+    this.actorSprites.syncEchoes(mgr.echoes, sim.tickCount, true, this._echoSyncOpts);
+    this._landedOnEchoVisual = false;
 
     const snap = this._hudSnapshot;
     snap.chapterNumber = mgr.chapterNumber;
@@ -240,6 +252,14 @@ export default class GameScene extends Phaser.Scene {
           this.actorSprites.triggerSquash(0.8, 1.25);
           this.effects.playDust(heroX, footY, 4);
           audioSynth.play('jump');
+        } else if (sim.landedOnEcho) {
+          const rideColor = ECHO_COLORS[sim.ridingEchoIndex % ECHO_COLORS.length];
+          const landX = sim.hero.x + PHYSICS.playerBox.w / 2;
+          const landY = sim.hero.y + PHYSICS.playerBox.h;
+          this._landedOnEchoVisual = true;
+          this.actorSprites.triggerSquash(1.18, 0.82);
+          this.effects.playEchoLandBurst(landX, landY, rideColor);
+          audioSynth.playEchoLand();
         } else if (ev.landed) {
           this.actorSprites.triggerSquash(1.22, 0.78);
           this.effects.playDust(heroX, footY, 6);
@@ -250,6 +270,15 @@ export default class GameScene extends Phaser.Scene {
           sim.hero.grounded
         ) {
           this.effects.playDust(heroX, footY, 3);
+        }
+
+        if (this.parsedLevel.echoPlatforms && sim.ridingEchoIndex >= 0 && sim.tickCount % 6 === 0) {
+          const rideColor = ECHO_COLORS[sim.ridingEchoIndex % ECHO_COLORS.length];
+          this.effects.playEchoSpark(
+            sim.hero.x + PHYSICS.playerBox.w / 2,
+            sim.hero.y + PHYSICS.playerBox.h,
+            rideColor
+          );
         }
 
         if (ev.platesTurnedOn) {
