@@ -33,7 +33,13 @@ export default class EndingScene extends Phaser.Scene {
 
     this.add
       .rectangle(cx, CANVAS_HEIGHT / 2, CANVAS_WIDTH - 64, CANVAS_HEIGHT - 64)
-      .setStrokeStyle(2, hexToInt(PALETTE.orange), 0.7);
+      .setStrokeStyle(2, hexToInt(PALETTE.orange), 0.7)
+      .setDepth(10);
+
+    this.add
+      .rectangle(cx, 166, 860, 178, hexToInt(PALETTE.bgDeep), 0.85)
+      .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.35)
+      .setDepth(10);
 
     this.add
       .text(cx, 110, 'THE SAGA IS WRITTEN', {
@@ -43,7 +49,8 @@ export default class EndingScene extends Phaser.Scene {
         stroke: PALETTE.white,
         strokeThickness: 4
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(12);
 
     this.add
       .text(cx, 174, 'Every echo remembered. Every gate unsealed.', {
@@ -51,21 +58,24 @@ export default class EndingScene extends Phaser.Scene {
         fontSize: '13px',
         color: PALETTE.cyan
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(12);
 
     this.add
-      .text(cx, 236, `TOTAL STARS: ${totalStars} / ${LEVELS.length * 3}    TOTAL CHAPTERS: ${totalChapters} (PAR ${totalPar})`, {
+      .text(cx, 232, `TOTAL STARS: ${totalStars} / ${LEVELS.length * 3}    TOTAL CHAPTERS: ${totalChapters} (PAR ${totalPar})`, {
         fontFamily: FONT_FAMILY,
         fontSize: '13px',
         color: PALETTE.white
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(12);
 
     // Compact per-level scorecard
     const cardY = 382;
     this.add
-      .rectangle(cx, cardY, 820, 224, hexToInt(PALETTE.bgMid), 0.9)
-      .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.6);
+      .rectangle(cx, cardY, 820, 224, hexToInt(PALETTE.bgMid), 0.95)
+      .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.65)
+      .setDepth(10);
 
     LEVELS.forEach((lvl, i) => {
       const y = cardY - 82 + i * 32;
@@ -79,7 +89,8 @@ export default class EndingScene extends Phaser.Scene {
           fontSize: '11px',
           color: PALETTE.white
         })
-        .setOrigin(0, 0.5);
+        .setOrigin(0, 0.5)
+        .setDepth(12);
 
       this.add
         .text(cx + 120, y, `${ch} CH (PAR ${lvl.par})`, {
@@ -87,7 +98,8 @@ export default class EndingScene extends Phaser.Scene {
           fontSize: '10px',
           color: PALETTE.cyan
         })
-        .setOrigin(0.5, 0.5);
+        .setOrigin(0.5, 0.5)
+        .setDepth(12);
 
       this.add
         .text(cx + 370, y, starsStr, {
@@ -95,7 +107,8 @@ export default class EndingScene extends Phaser.Scene {
           fontSize: '14px',
           color: st > 0 ? PALETTE.orange : '#50598a'
         })
-        .setOrigin(1, 0.5);
+        .setOrigin(1, 0.5)
+        .setDepth(12);
     });
 
     const btnDefs = [
@@ -133,8 +146,9 @@ export default class EndingScene extends Phaser.Scene {
     btnDefs.forEach((def, idx) => {
       const bx = startX + idx * spacing;
       const box = this.add
-        .rectangle(bx, btnY, 200, 44, hexToInt(PALETTE.bgMid), 0.95)
+        .rectangle(bx, btnY, 200, 44, hexToInt(PALETTE.bgMid), 0.96)
         .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.75)
+        .setDepth(10)
         .setInteractive({ useHandCursor: true });
 
       const txt = this.add
@@ -143,7 +157,8 @@ export default class EndingScene extends Phaser.Scene {
           fontSize: '12px',
           color: PALETTE.white
         })
-        .setOrigin(0.5);
+        .setOrigin(0.5)
+        .setDepth(12);
 
       box.on('pointerover', () => {
         this.selectedIdx = idx;
@@ -164,7 +179,8 @@ export default class EndingScene extends Phaser.Scene {
         fontSize: '11px',
         color: PALETTE.grassTop
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(12);
 
     this._refreshButtons();
 

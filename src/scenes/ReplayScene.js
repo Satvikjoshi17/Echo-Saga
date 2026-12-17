@@ -122,8 +122,8 @@ export default class ReplayScene extends Phaser.Scene {
     const cardY = 148;
 
     this.add
-      .rectangle(cx, cardY, 720, 206, hexToInt(PALETTE.bgDeep), 0.9)
-      .setStrokeStyle(2, hexToInt(PALETTE.orange), 0.9)
+      .rectangle(cx, cardY, 720, 206, hexToInt(PALETTE.bgDeep), 0.95)
+      .setStrokeStyle(2, hexToInt(PALETTE.orange), 0.95)
       .setDepth(100);
 
     this.add

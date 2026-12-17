@@ -39,9 +39,14 @@ export default class TitleScene extends Phaser.Scene {
       .setDepth(10);
 
     this.add
-      .text(cx, 160, 'ECHO SAGA', {
+      .rectangle(cx, 178, 860, 170, hexToInt(PALETTE.bgDeep), 0.78)
+      .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.25)
+      .setDepth(15);
+
+    this.add
+      .text(cx, 146, 'ECHO SAGA', {
         fontFamily: FONT_FAMILY,
-        fontSize: '58px',
+        fontSize: '56px',
         color: PALETTE.orange,
         stroke: PALETTE.white,
         strokeThickness: 5
@@ -50,12 +55,12 @@ export default class TitleScene extends Phaser.Scene {
       .setDepth(20);
 
     this.add
-      .text(cx, 236, 'Every attempt becomes a chapter. Every chapter becomes your ally.', {
+      .text(cx, 224, 'Every attempt becomes a chapter. Every chapter becomes your ally.', {
         fontFamily: FONT_FAMILY,
-        fontSize: '13px',
+        fontSize: '12px',
         color: PALETTE.white,
         align: 'center',
-        wordWrap: { width: CANVAS_WIDTH - 160 }
+        wordWrap: { width: 780 }
       })
       .setOrigin(0.5)
       .setDepth(20);
@@ -86,13 +91,13 @@ export default class TitleScene extends Phaser.Scene {
     this.selectedIdx = 0;
     this.menuItems = [];
 
-    const startY = 315;
-    const gapY = 60;
+    const startY = 312;
+    const gapY = 58;
 
     menuSpecs.forEach((spec, idx) => {
       const y = startY + idx * gapY;
       const box = this.add
-        .rectangle(cx, y, 360, 46, hexToInt(PALETTE.bgMid), 0.92)
+        .rectangle(cx, y, 380, 46, hexToInt(PALETTE.bgMid), 0.94)
         .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.65)
         .setDepth(20)
         .setInteractive({ useHandCursor: true });
@@ -101,7 +106,7 @@ export default class TitleScene extends Phaser.Scene {
       const txt = this.add
         .text(cx, y, initialText, {
           fontFamily: FONT_FAMILY,
-          fontSize: '15px',
+          fontSize: '14px',
           color: PALETTE.white
         })
         .setOrigin(0.5)
@@ -120,6 +125,9 @@ export default class TitleScene extends Phaser.Scene {
       this.menuItems.push({ box, txt, spec });
     });
 
+    this.add
+      .rectangle(cx, CANVAS_HEIGHT - 36, 760, 26, hexToInt(PALETTE.bgDeep), 0.85)
+      .setDepth(19);
     this.add
       .text(cx, CANVAS_HEIGHT - 36, 'ARROWS / W S: SELECT   ENTER / SPACE: CONFIRM   M: MUTE', {
         fontFamily: FONT_FAMILY,
