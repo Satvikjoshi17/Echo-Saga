@@ -430,4 +430,88 @@ export function generateTextures(scene) {
     g.generateTexture(def.key, TILE_SIZE, TILE_SIZE);
     g.destroy();
   }
+
+  // Parallax Layer 1: Stars (1280x720)
+  if (!scene.textures.exists('bg_stars_layer')) {
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    let seed = 0x51a7f00d;
+    const nextRand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 0xffffffff;
+    };
+    const starColors = [white, cyan, orange];
+    for (let i = 0; i < 110; i++) {
+      const sx = Math.floor(nextRand() * 640) * 2;
+      const sy = Math.floor(nextRand() * 320) * 2;
+      const sz = nextRand() > 0.85 ? 4 : 2;
+      const col = starColors[i % 7 === 0 ? 1 : i % 13 === 0 ? 2 : 0];
+      const alpha = 0.25 + nextRand() * 0.65;
+      g.fillStyle(col, alpha);
+      g.fillRect(sx, sy, sz, sz);
+    }
+    g.generateTexture('bg_stars_layer', 1280, 720);
+    g.destroy();
+  }
+
+  // Parallax Layer 2: Drifting pixel clouds (1280x260)
+  if (!scene.textures.exists('bg_clouds_layer')) {
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    const cloudSpecs = [
+      { x: 60, y: 70, w: 120 },
+      { x: 320, y: 120, w: 160 },
+      { x: 620, y: 55, w: 140 },
+      { x: 920, y: 105, w: 180 },
+      { x: 1140, y: 65, w: 100 }
+    ];
+    for (const c of cloudSpecs) {
+      g.fillStyle(bgMid, 0.72);
+      g.fillRect(c.x, c.y + 12, c.w, 20);
+      g.fillRect(c.x + 16, c.y, c.w - 32, 16);
+      g.fillRect(c.x + 32, c.y - 10, c.w - 64, 12);
+      g.fillStyle(cyan, 0.14);
+      g.fillRect(c.x + 16, c.y, c.w - 32, 2);
+    }
+    g.generateTexture('bg_clouds_layer', 1280, 260);
+    g.destroy();
+  }
+
+  // Parallax Layer 3: Distant mountain and castle silhouette (1280x240)
+  if (!scene.textures.exists('bg_castle_layer')) {
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    const sil = 0x101642;
+    const trim = 0x202b6d;
+    g.fillStyle(sil, 0.92);
+
+    // Mountain ridge
+    for (let x = 0; x < 1280; x += 160) {
+      g.fillTriangle(x, 240, x + 80, 125 + ((x / 160) % 2) * 28, x + 180, 240);
+    }
+
+    // Castle towers (repeating every 640px for seamless tileSprite wrap)
+    for (const ox of [240, 880]) {
+      // Keep & walls
+      g.fillStyle(sil, 1);
+      g.fillRect(ox, 110, 140, 130);
+      g.fillRect(ox - 28, 86, 36, 154);
+      g.fillRect(ox + 132, 86, 36, 154);
+      g.fillRect(ox + 46, 62, 48, 178);
+      // Battlements
+      for (let bx = ox - 28; bx < ox + 168; bx += 12) {
+        g.fillRect(bx, 78, 8, 8);
+      }
+      g.fillRect(ox + 46, 54, 10, 8);
+      g.fillRect(ox + 65, 54, 10, 8);
+      g.fillRect(ox + 84, 54, 10, 8);
+      // Subtle cyan/orange distant windows
+      g.fillStyle(trim, 1);
+      g.fillRect(ox, 110, 140, 3);
+      g.fillStyle(orange, 0.45);
+      g.fillRect(ox + 66, 86, 8, 14);
+      g.fillStyle(cyan, 0.35);
+      g.fillRect(ox - 14, 108, 6, 10);
+      g.fillRect(ox + 148, 108, 6, 10);
+    }
+    g.generateTexture('bg_castle_layer', 1280, 240);
+    g.destroy();
+  }
 }

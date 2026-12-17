@@ -5,6 +5,54 @@ function hexToInt(hex) {
 }
 
 /**
+ * 3-layer fixed-camera parallax night sky (twinkling stars, drifting clouds, distant castle).
+ */
+export class ParallaxBackground {
+  constructor(scene) {
+    this.scene = scene;
+    this.reduceEffects = Boolean(scene.registry.get('reduceEffects'));
+    this.twinkleTime = 0;
+
+    this.stars = scene.add
+      .tileSprite(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT, 'bg_stars_layer')
+      .setOrigin(0, 0)
+      .setDepth(0);
+
+    this.clouds = scene.add
+      .tileSprite(0, 56, CANVAS_WIDTH, 260, 'bg_clouds_layer')
+      .setOrigin(0, 0)
+      .setDepth(1);
+
+    this.castle = scene.add
+      .tileSprite(0, CANVAS_HEIGHT - 280, CANVAS_WIDTH, 240, 'bg_castle_layer')
+      .setOrigin(0, 0)
+      .setDepth(2);
+  }
+
+  setReduceEffects(value) {
+    this.reduceEffects = Boolean(value);
+    if (this.reduceEffects) {
+      this.stars.setAlpha(0.85);
+    }
+  }
+
+  update(dtSec) {
+    if (this.reduceEffects) return;
+    this.twinkleTime += dtSec;
+    this.stars.tilePositionX += dtSec * 1.5;
+    this.stars.setAlpha(0.82 + 0.16 * Math.sin(this.twinkleTime * 2.1));
+    this.clouds.tilePositionX += dtSec * 9;
+    this.castle.tilePositionX += dtSec * 3;
+  }
+
+  destroy() {
+    this.stars.destroy();
+    this.clouds.destroy();
+    this.castle.destroy();
+  }
+}
+
+/**
  * Handles procedural particles, screen flashes, camera shakes, wipes, and zoom effects.
  */
 export class Effects {

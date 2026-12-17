@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
 import { CANVAS_WIDTH, CANVAS_HEIGHT, PALETTE, FONT_FAMILY } from '../config.js';
 import { LEVELS } from '../core/levels.js';
-import { loadSaveData } from '../systems/Storage.js';
+import { loadSaveData, setMutedPreference } from '../systems/Storage.js';
 import { buildEndingShareText, copyToClipboard } from '../systems/Share.js';
 import { audioSynth } from '../systems/AudioSynth.js';
+import { ParallaxBackground } from '../render/Effects.js';
 
 function hexToInt(hex) {
   return Number.parseInt(hex.slice(1), 16);
@@ -17,6 +18,7 @@ export default class EndingScene extends Phaser.Scene {
   create() {
     const cx = CANVAS_WIDTH / 2;
     this.cameras.main.setBackgroundColor(PALETTE.bgDeep);
+    this.parallax = new ParallaxBackground(this);
 
     const save = loadSaveData();
     let totalStars = 0;
@@ -179,6 +181,12 @@ export default class EndingScene extends Phaser.Scene {
       } else if (k === 'Enter' || k === ' ') {
         audioSynth.play('ui_click');
         this.buttons[this.selectedIdx].def.action();
+      } else if (k === 'm' || k === 'M') {
+        const nextMuted = !audioSynth.muted;
+        audioSynth.setMuted(nextMuted);
+        this.registry.set('muted', nextMuted);
+        setMutedPreference(nextMuted);
+        if (!nextMuted) audioSynth.play('ui_click');
       } else if (k === 'Escape') {
         audioSynth.play('ui_click');
         this.scene.start('TitleScene');
@@ -189,7 +197,17 @@ export default class EndingScene extends Phaser.Scene {
       if (this.input.keyboard && this._onKeyDown) {
         this.input.keyboard.off('keydown', this._onKeyDown);
       }
+      if (this.parallax) {
+        this.parallax.destroy();
+        this.parallax = null;
+      }
     });
+  }
+
+  update(_time, delta) {
+    if (this.parallax) {
+      this.parallax.update(Math.min(delta, 100) / 1000);
+    }
   }
 
   _refreshButtons() {
