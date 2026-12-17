@@ -253,5 +253,133 @@ export const LEVELS = [
       'Chapter IV: go over the steps, jump the floor spikes, pass door A, exit.'
     ],
     solverVerifiedChapterSeconds: [0.4, 2.33, 3.57, 4.38]
+  },
+  {
+    id: 7,
+    act: 2,
+    echoPlatforms: true,
+    name: 'Leap of Faith',
+    chapterTitle: 'Act II: Hard-Light',
+    par: 2,
+    loopSeconds: 12,
+    intro: 'Hard-Light Echoes are solid on top! Jump over the spikes and press ENTER mid-air to freeze a bridge.',
+    hint: 'Chapter I: jump over the spikes and press ENTER at your highest point. Chapter II: leap off your frozen echo!',
+    doors: {},
+    padSeconds: 0,
+    rows: [
+      '################################',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#.P.......^^^^^^............E..#',
+      '################################',
+      '################################'
+    ],
+    intendedSolution: [
+      'Chapter I: run right, jump out over the 6-tile spike chasm, and press ENTER in mid-air near the apex. The echo freezes there as a floating Hard-Light platform.',
+      "Chapter II: wait briefly or run right, jump onto Echo 1's head above the spikes, then jump from Echo 1 onto the safe floor and reach the exit."
+    ]
+  },
+  {
+    id: 8,
+    act: 2,
+    echoPlatforms: true,
+    name: 'Sky Elevator',
+    chapterTitle: 'Act II: Ascension',
+    par: 3,
+    loopSeconds: 16,
+    intro: 'The sky vault is too high to jump alone. Use an echo as an elevator or mid-air step.',
+    hint: 'Echo 1 holds plate a. Echo 2 jumps below the ledge edge and commits mid-air (or waits then jumps to lift you!). Chapter III rides up and exits.',
+    doors: {
+      A: {
+        requires: ['a'],
+        logic: 'all'
+      }
+    },
+    padSeconds: 0,
+    rows: [
+      '################################',
+      '#.......................#......#',
+      '#.......................#......#',
+      '#.......................#......#',
+      '#.......................#......#',
+      '#.......................#......#',
+      '#.......................#......#',
+      '#.......................A......#',
+      '#.......................A......#',
+      '#.......................A......#',
+      '#.......................A...E..#',
+      '#................###############',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#.P.....a......................#',
+      '################################',
+      '################################'
+    ],
+    intendedSolution: [
+      'Chapter I: stand on plate a (opens Door A on the sky ledge), commit.',
+      'Chapter II: move below the left edge of the sky ledge (around col 15), jump up and commit mid-air (or wait 1.5s then jump to act as a live elevator).',
+      'Chapter III: jump onto / ride Echo 2 up onto the 5-tile-high sky ledge, pass Door A, and exit. (Bonus mastery: players can beat par in 2 chapters by lifting then walking to plate a!)'
+    ]
+  },
+  {
+    id: 9,
+    act: 2,
+    echoPlatforms: true,
+    name: 'The Grand Bridge',
+    chapterTitle: 'Final Chronicle',
+    par: 4,
+    loopSeconds: 18,
+    intro: 'Bridge, keyholder, timekeeper, runner. Unite every echo mechanic for the final chapter.',
+    hint: 'Echo 1: freeze mid-air over spikes. Echo 2: cross Echo 1 to plate a. Echo 3: wait ~2.5s then jump up to hit pad 1. Chapter IV: dash to the exit!',
+    doors: {
+      A: {
+        requires: ['a'],
+        logic: 'all'
+      },
+      B: {
+        requires: ['1'],
+        logic: 'all'
+      }
+    },
+    padSeconds: 2.0,
+    rows: [
+      '################################',
+      '#.....................#....#...#',
+      '#.....................#....#...#',
+      '#.....................#....#...#',
+      '#.....................#....#...#',
+      '#.....................#....#...#',
+      '#.....................#....#...#',
+      '#.....................#....#...#',
+      '#.....................#....#...#',
+      '#.....................#....#...#',
+      '#.....................#....#...#',
+      '#.....................#....#...#',
+      '#.....................A....B...#',
+      '#....1................A....B...#',
+      '#...###...............A....B...#',
+      '#.P......^^^^^^...a...A....B.E.#',
+      '################################',
+      '################################'
+    ],
+    intendedSolution: [
+      'Chapter I: run under the pad alcove, jump over the 6-tile spike chasm, press ENTER mid-air to freeze a Hard-Light bridge.',
+      'Chapter II: run under the alcove, bounce off Echo 1 across the spikes, stand on plate a (opens Door A), commit.',
+      'Chapter III: wait ~2.5s at spawn, then jump onto the alcove and press timed pad 1 (opens Door B for 2.0s right as the runner arrives), commit.',
+      'Chapter IV: run under the alcove, vault across Echo 1, dash through Door A and timed Door B into the Exit.'
+    ]
   }
 ];
