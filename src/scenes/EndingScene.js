@@ -37,12 +37,12 @@ export default class EndingScene extends Phaser.Scene {
       .setDepth(10);
 
     this.add
-      .rectangle(cx, 166, 860, 178, hexToInt(PALETTE.bgDeep), 0.85)
+      .rectangle(cx, 134, 880, 146, hexToInt(PALETTE.bgDeep), 0.85)
       .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.35)
       .setDepth(10);
 
     this.add
-      .text(cx, 110, 'THE SAGA IS WRITTEN', {
+      .text(cx, 92, 'THE SAGA IS WRITTEN', {
         fontFamily: FONT_FAMILY,
         fontSize: '36px',
         color: PALETTE.orange,
@@ -53,7 +53,7 @@ export default class EndingScene extends Phaser.Scene {
       .setDepth(12);
 
     this.add
-      .text(cx, 174, 'Every echo remembered. Every gate unsealed.', {
+      .text(cx, 142, 'Every echo remembered. Every gate unsealed.', {
         fontFamily: FONT_FAMILY,
         fontSize: '13px',
         color: PALETTE.cyan
@@ -62,7 +62,7 @@ export default class EndingScene extends Phaser.Scene {
       .setDepth(12);
 
     this.add
-      .text(cx, 232, `TOTAL STARS: ${totalStars} / ${LEVELS.length * 3}    TOTAL CHAPTERS: ${totalChapters} (PAR ${totalPar})`, {
+      .text(cx, 184, `TOTAL STARS: ${totalStars} / ${LEVELS.length * 3}    TOTAL CHAPTERS: ${totalChapters} (PAR ${totalPar})`, {
         fontFamily: FONT_FAMILY,
         fontSize: '13px',
         color: PALETTE.white
@@ -70,30 +70,41 @@ export default class EndingScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(12);
 
-    // Compact per-level scorecard
-    const cardY = 382;
+    // Compact per-level scorecard (fits all 9 Act I + Act II chapters cleanly)
+    const cardY = 374;
     this.add
-      .rectangle(cx, cardY, 820, 224, hexToInt(PALETTE.bgMid), 0.95)
+      .rectangle(cx, cardY, 860, 278, hexToInt(PALETTE.bgMid), 0.95)
       .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.65)
       .setDepth(10);
 
     LEVELS.forEach((lvl, i) => {
-      const y = cardY - 82 + i * 32;
+      const y = cardY - 108 + i * 27;
       const st = Number(save.stars[lvl.id] || 0);
       const ch = save.bestChapters[lvl.id] ?? '-';
       const starsStr = '★'.repeat(st) + '☆'.repeat(3 - st);
 
       this.add
-        .text(cx - 370, y, `${lvl.id}. ${lvl.name.toUpperCase()}`, {
+        .text(cx - 390, y, `${lvl.id}. ${lvl.name.toUpperCase()}`, {
           fontFamily: FONT_FAMILY,
           fontSize: '11px',
-          color: PALETTE.white
+          color: lvl.echoPlatforms ? PALETTE.cyan : PALETTE.white
         })
         .setOrigin(0, 0.5)
         .setDepth(12);
 
+      if (lvl.echoPlatforms) {
+        this.add
+          .text(cx + 8, y, 'HARD-LIGHT', {
+            fontFamily: FONT_FAMILY,
+            fontSize: '8px',
+            color: PALETTE.cyan
+          })
+          .setOrigin(0.5, 0.5)
+          .setDepth(12);
+      }
+
       this.add
-        .text(cx + 120, y, `${ch} CH (PAR ${lvl.par})`, {
+        .text(cx + 185, y, `${ch} CH (PAR ${lvl.par})`, {
           fontFamily: FONT_FAMILY,
           fontSize: '10px',
           color: PALETTE.cyan
@@ -102,9 +113,9 @@ export default class EndingScene extends Phaser.Scene {
         .setDepth(12);
 
       this.add
-        .text(cx + 370, y, starsStr, {
+        .text(cx + 390, y, starsStr, {
           fontFamily: FONT_FAMILY,
-          fontSize: '14px',
+          fontSize: '13px',
           color: st > 0 ? PALETTE.orange : '#50598a'
         })
         .setOrigin(1, 0.5)

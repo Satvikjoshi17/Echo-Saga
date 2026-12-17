@@ -60,6 +60,22 @@ export default class HudScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(10);
 
+    if (this.parsedLevel.echoPlatforms) {
+      const pillX = this.levelNameText.x + this.levelNameText.width + 12 + 52;
+      this.add
+        .rectangle(pillX, 20, 104, 20, hexToInt(PALETTE.bgMid), 0.95)
+        .setStrokeStyle(1, hexToInt(PALETTE.cyan), 0.95)
+        .setDepth(9);
+      this.add
+        .text(pillX, 20, 'HARD-LIGHT', {
+          fontFamily: FONT_FAMILY,
+          fontSize: '8px',
+          color: PALETTE.cyan
+        })
+        .setOrigin(0.5)
+        .setDepth(10);
+    }
+
     this.chapterLabel = this.add
       .text(CANVAS_WIDTH / 2, 11, '', {
         fontFamily: FONT_FAMILY,
@@ -516,6 +532,12 @@ export default class HudScene extends Phaser.Scene {
         prompt = s.platePressed[0] === 1 ? 'Press ENTER to commit' : 'Step on the plate';
       } else {
         prompt = 'Your echo repeats your run - reach the exit';
+      }
+    } else if (this.parsedLevel.id === 7 && !s.isWon) {
+      if (s.chapterNumber === 1) {
+        prompt = 'Jump over spikes + press ENTER mid-air';
+      } else {
+        prompt = 'Leap off your frozen Hard-Light Echo!';
       }
     }
 
