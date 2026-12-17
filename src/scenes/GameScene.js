@@ -5,16 +5,18 @@ import {
   MAX_DELTA_MS,
   PALETTE,
   ECHO_COLORS,
-  PHYSICS
+  PHYSICS,
+  ANIM_STATES
 } from '../config.js';
 import { LEVELS } from '../core/levels.js';
 import { parseLevel } from '../core/LevelParser.js';
 import { ChapterManager } from '../core/ChapterManager.js';
 import { LevelRenderer } from '../render/LevelRenderer.js';
 import { ActorSprites } from '../render/ActorSprites.js';
-import { Effects } from '../render/Effects.js';
+import { Effects, ParallaxBackground } from '../render/Effects.js';
 import { InputController } from '../systems/Input.js';
-import { recordLevelClear } from '../systems/Storage.js';
+import { audioSynth } from '../systems/AudioSynth.js';
+import { recordLevelClear, setMutedPreference } from '../systems/Storage.js';
 
 export default class GameScene extends Phaser.Scene {
   constructor() {
@@ -32,6 +34,7 @@ export default class GameScene extends Phaser.Scene {
     this.parsedLevel = parseLevel(rawLevel);
     this.chapterManager = new ChapterManager(this.parsedLevel);
 
+    this.parallax = new ParallaxBackground(this);
     this.levelRenderer = new LevelRenderer(this, this.parsedLevel);
     this.actorSprites = new ActorSprites(this);
     this.effects = new Effects(this);
@@ -46,6 +49,7 @@ export default class GameScene extends Phaser.Scene {
 
     this.accumulator = 0;
     this.transitioning = false;
+    this.prevAnimState = ANIM_STATES.IDLE;
     this._hudSnapshot = {
       chapterNumber: 1,
       echoes: [],
@@ -59,12 +63,18 @@ export default class GameScene extends Phaser.Scene {
       platePressed: this.chapterManager.simulation.platePressed
     };
 
-    this._emitChapterStartEffects();
+    this._onAnyGesture = () => audioSynth.resume();
+    this.input.on('pointerdown', this._onAnyGesture);
+    if (this.input.keyboard) {
+      this.input.keyboard.on('keydown', this._onAnyGesture);
+    }
+
+    this._emitChapterStartEffects(false);
     this._syncVisuals(0);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
   }
 
-  _emitChapterStartEffects() {
+  _emitChapterStartEffects(playSound = true) {
     const echoes = this.chapterManager.echoes;
     const spawnList = [];
     const halfW = PHYSICS.playerBox.w / 2;
@@ -78,12 +88,16 @@ export default class GameScene extends Phaser.Scene {
       });
     }
     this.effects.playChapterStart(spawnList);
+    if (playSound) {
+      audioSynth.play('chapter_start');
+    }
   }
 
   _syncVisuals(dtSec) {
     const mgr = this.chapterManager;
     const sim = mgr.simulation;
 
+    this.parallax.update(dtSec);
     this.levelRenderer.sync(sim.worldState, sim.padDurationTicks, dtSec);
     this.actorSprites.setHeroVisible(!mgr.isDying && !mgr.isWon);
     this.actorSprites.syncHero(sim.hero, sim.tickCount, dtSec);
@@ -113,6 +127,7 @@ export default class GameScene extends Phaser.Scene {
     const cy = sim.hero.y + PHYSICS.playerBox.h / 2;
 
     recordLevelClear(this.parsedLevel.id, res.stars, res.chaptersUsed, LEVELS.length);
+    audioSynth.play('exit');
     this.effects.playExit(cx, cy);
 
     this.winDelayTimer = this.time.delayedCall(450, () => {
@@ -133,7 +148,15 @@ export default class GameScene extends Phaser.Scene {
     const clampedDelta = Math.min(delta, MAX_DELTA_MS);
     const meta = this.inputController.consumeMetaEdges();
     if (meta.hint) {
+      audioSynth.play('ui_click');
       this.hudEmitter.emit('hud:toggleHint');
+    }
+    if (meta.mute) {
+      const nextMuted = !audioSynth.muted;
+      audioSynth.setMuted(nextMuted);
+      this.registry.set('muted', nextMuted);
+      setMutedPreference(nextMuted);
+      if (!nextMuted) audioSynth.play('ui_click');
     }
 
     if (this.transitioning) {
@@ -158,28 +181,61 @@ export default class GameScene extends Phaser.Scene {
       const res = mgr.tick(inp);
       const ev = sim.lastTickEvents;
 
-      if (!prevReady && ev.jumped) {
-        this.actorSprites.triggerSquash(0.8, 1.25);
-        this.effects.playDust(heroX, footY, 4);
-      } else if (!prevReady && ev.landed) {
-        this.actorSprites.triggerSquash(1.22, 0.78);
-        this.effects.playDust(heroX, footY, 6);
-      }
+      if (!prevReady && res.event === 'tick') {
+        if (ev.jumped) {
+          this.actorSprites.triggerSquash(0.8, 1.25);
+          this.effects.playDust(heroX, footY, 4);
+          audioSynth.play('jump');
+        } else if (ev.landed) {
+          this.actorSprites.triggerSquash(1.22, 0.78);
+          this.effects.playDust(heroX, footY, 6);
+          audioSynth.play('land');
+        } else if (
+          this.prevAnimState === ANIM_STATES.IDLE &&
+          sim.hero.animState === ANIM_STATES.RUN &&
+          sim.hero.grounded
+        ) {
+          this.effects.playDust(heroX, footY, 3);
+        }
 
-      if (!prevReady && ev.platesTurnedOn) {
-        for (let i = 0; i < this.parsedLevel.plates.length; i++) {
-          if (sim.platePressed[i] === 1) {
-            const t = this.parsedLevel.plates[i].tiles[0];
-            this.effects.playPlateSparkle(t.col * 40 + 20, t.row * 40 + 30);
+        if (ev.platesTurnedOn) {
+          audioSynth.play('plate_on');
+          for (let i = 0; i < this.parsedLevel.plates.length; i++) {
+            if (sim.platePressed[i] === 1) {
+              const t = this.parsedLevel.plates[i].tiles[0];
+              this.effects.playPlateSparkle(t.col * 40 + 20, t.row * 40 + 30);
+            }
           }
+        } else if (ev.platesTurnedOff) {
+          audioSynth.play('plate_off');
+        }
+
+        if (ev.padsFired) {
+          audioSynth.play('pad_fire');
+          for (let i = 0; i < this.parsedLevel.pads.length; i++) {
+            if (sim.padActive[i] === 1) {
+              const t = this.parsedLevel.pads[i].tiles[0];
+              this.effects.playPlateSparkle(t.col * 40 + 20, t.row * 40 + 30);
+            }
+          }
+        }
+
+        if (ev.doorsOpened) {
+          audioSynth.play('door_open');
+        } else if (ev.doorsClosed) {
+          audioSynth.play('door_close');
         }
       }
 
+      this.prevAnimState = sim.hero.animState;
+
       if (res.event === 'died') {
+        audioSynth.play('death');
         this.effects.playDeath(heroX, heroY);
       } else if (res.event === 'committed' || res.event === 'auto_committed') {
         const spawnX = this.parsedLevel.spawn.x + PHYSICS.playerBox.w / 2;
         const spawnY = this.parsedLevel.spawn.y + PHYSICS.playerBox.h / 2;
+        audioSynth.play('commit');
         this.effects.playCommit(
           heroX,
           heroY,
@@ -187,16 +243,16 @@ export default class GameScene extends Phaser.Scene {
           spawnY,
           ECHO_COLORS[prevChapterIdx % ECHO_COLORS.length]
         );
-        this._emitChapterStartEffects();
+        this._emitChapterStartEffects(false);
       } else if (res.event === 'restart_level') {
-        this._emitChapterStartEffects();
+        this._emitChapterStartEffects(true);
         this.hudEmitter.emit('hud:intro');
       } else if (
         res.event === 'death_respawn' ||
         res.event === 'retry' ||
         res.event === 'undo'
       ) {
-        this._emitChapterStartEffects();
+        this._emitChapterStartEffects(true);
       } else if (res.event === 'won') {
         this._handleLevelWin(res);
         break;
@@ -210,6 +266,10 @@ export default class GameScene extends Phaser.Scene {
   }
 
   cleanup() {
+    this.input.off('pointerdown', this._onAnyGesture);
+    if (this.input.keyboard && this._onAnyGesture) {
+      this.input.keyboard.off('keydown', this._onAnyGesture);
+    }
     if (this.winDelayTimer) {
       this.winDelayTimer.remove(false);
       this.winDelayTimer = null;
@@ -236,6 +296,10 @@ export default class GameScene extends Phaser.Scene {
     if (this.levelRenderer) {
       this.levelRenderer.destroy();
       this.levelRenderer = null;
+    }
+    if (this.parallax) {
+      this.parallax.destroy();
+      this.parallax = null;
     }
   }
 }
