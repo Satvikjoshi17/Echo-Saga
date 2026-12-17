@@ -1,14 +1,156 @@
+import Phaser from 'phaser';
+
+/**
+ * Collects keyboard (and later touch) input into per-tick held flags and single-consumption edges.
+ */
 export class InputController {
   constructor(scene) {
     this.scene = scene;
-  }
+    this.kb = scene.input.keyboard;
 
-  sample() {
-    return {
+    this._pending = {
+      jump: false,
+      commit: false,
+      retry: false,
+      undo: false,
+      restartAll: false,
+      pause: false,
+      mute: false,
+      hint: false
+    };
+
+    this._tickInput = {
       held: { left: false, right: false, jump: false },
       pressed: { jump: false, commit: false, retry: false, undo: false, restartAll: false }
     };
+
+    this._touchHeld = { left: false, right: false, jump: false };
+
+    if (this.kb) {
+      this.kb.addCapture([
+        Phaser.Input.Keyboard.KeyCodes.UP,
+        Phaser.Input.Keyboard.KeyCodes.DOWN,
+        Phaser.Input.Keyboard.KeyCodes.LEFT,
+        Phaser.Input.Keyboard.KeyCodes.RIGHT,
+        Phaser.Input.Keyboard.KeyCodes.SPACE
+      ]);
+
+      this.keys = this.kb.addKeys({
+        left: Phaser.Input.Keyboard.KeyCodes.LEFT,
+        right: Phaser.Input.Keyboard.KeyCodes.RIGHT,
+        up: Phaser.Input.Keyboard.KeyCodes.UP,
+        a: Phaser.Input.Keyboard.KeyCodes.A,
+        d: Phaser.Input.Keyboard.KeyCodes.D,
+        w: Phaser.Input.Keyboard.KeyCodes.W,
+        space: Phaser.Input.Keyboard.KeyCodes.SPACE,
+        enter: Phaser.Input.Keyboard.KeyCodes.ENTER,
+        r: Phaser.Input.Keyboard.KeyCodes.R,
+        z: Phaser.Input.Keyboard.KeyCodes.Z,
+        esc: Phaser.Input.Keyboard.KeyCodes.ESC,
+        p: Phaser.Input.Keyboard.KeyCodes.P,
+        m: Phaser.Input.Keyboard.KeyCodes.M,
+        h: Phaser.Input.Keyboard.KeyCodes.H,
+        shift: Phaser.Input.Keyboard.KeyCodes.SHIFT
+      });
+
+      this._onKeyDown = (event) => {
+        if (event.repeat) return;
+        const code = event.keyCode;
+        const KC = Phaser.Input.Keyboard.KeyCodes;
+        if (code === KC.SPACE || code === KC.UP || code === KC.W) {
+          this._pending.jump = true;
+        } else if (code === KC.ENTER) {
+          this._pending.commit = true;
+        } else if (code === KC.R) {
+          if (event.shiftKey) {
+            this._pending.restartAll = true;
+          } else {
+            this._pending.retry = true;
+          }
+        } else if (code === KC.Z) {
+          this._pending.undo = true;
+        } else if (code === KC.ESC || code === KC.P) {
+          this._pending.pause = true;
+        } else if (code === KC.M) {
+          this._pending.mute = true;
+        } else if (code === KC.H) {
+          this._pending.hint = true;
+        }
+      };
+
+      this.kb.on('keydown', this._onKeyDown);
+    } else {
+      this.keys = null;
+      this._onKeyDown = null;
+    }
   }
 
-  destroy() {}
+  setTouchHeld(action, isDown) {
+    if (action in this._touchHeld) {
+      if (action === 'jump' && isDown && !this._touchHeld.jump) {
+        this._pending.jump = true;
+      }
+      this._touchHeld[action] = isDown;
+    }
+  }
+
+  triggerAction(action) {
+    if (action in this._pending) {
+      this._pending[action] = true;
+    }
+  }
+
+  clearEdges() {
+    this._pending.jump = false;
+    this._pending.commit = false;
+    this._pending.retry = false;
+    this._pending.undo = false;
+    this._pending.restartAll = false;
+    this._pending.pause = false;
+    this._pending.mute = false;
+    this._pending.hint = false;
+  }
+
+  consumeTickInput() {
+    const k = this.keys;
+    const held = this._tickInput.held;
+    const pressed = this._tickInput.pressed;
+
+    held.left = Boolean((k && (k.left.isDown || k.a.isDown)) || this._touchHeld.left);
+    held.right = Boolean((k && (k.right.isDown || k.d.isDown)) || this._touchHeld.right);
+    held.jump = Boolean((k && (k.space.isDown || k.up.isDown || k.w.isDown)) || this._touchHeld.jump);
+
+    pressed.jump = this._pending.jump;
+    pressed.commit = this._pending.commit;
+    pressed.retry = this._pending.retry;
+    pressed.undo = this._pending.undo;
+    pressed.restartAll = this._pending.restartAll;
+
+    this._pending.jump = false;
+    this._pending.commit = false;
+    this._pending.retry = false;
+    this._pending.undo = false;
+    this._pending.restartAll = false;
+
+    return this._tickInput;
+  }
+
+  consumeMetaEdges() {
+    const out = {
+      pause: this._pending.pause,
+      mute: this._pending.mute,
+      hint: this._pending.hint
+    };
+    this._pending.pause = false;
+    this._pending.mute = false;
+    this._pending.hint = false;
+    return out;
+  }
+
+  destroy() {
+    if (this.kb && this._onKeyDown) {
+      this.kb.off('keydown', this._onKeyDown);
+      this._onKeyDown = null;
+    }
+  }
 }

@@ -1,1 +1,433 @@
-export function generateTextures() {}
+import { PALETTE, TILE_SIZE } from '../config.js';
+
+const HERO_PALETTE = {
+  H: 0x181b38,
+  S: 0xffd4a3,
+  E: 0x0b1033,
+  R: 0xe63946,
+  r: 0xa4161a,
+  B: 0x2b6cb0,
+  b: 0x4ea8de,
+  P: 0x1d2766,
+  W: 0xf4f7ff
+};
+
+const HERO_FRAMES = {
+  idle_0: [
+    '....HHHHHH....',
+    '...HHHHHHHH...',
+    '...HHSSSSHH...',
+    '...HSEESSSH...',
+    '...HSSSSSSH...',
+    '....RRRRRR....',
+    '..BBRRRRRR....',
+    '.BbBRRRRRRR...',
+    '.BBBRRRRRRR...',
+    '.BBBRrrrrRR...',
+    '..BBRRRRRR....',
+    '....RRRRRR....',
+    '....PPPPPP....',
+    '....PP..PP....',
+    '....PP..PP....',
+    '....PP..PP....',
+    '...WWW..WWW...',
+    '...WWW..WWW...'
+  ],
+  idle_1: [
+    '....HHHHHH....',
+    '...HHHHHHHH...',
+    '...HHSSSSHH...',
+    '...HSSSSSSH...',
+    '...HSSSSSSH...',
+    '....RRRRRR....',
+    '..BBRRRRRR....',
+    '.BbBRRRRRRR...',
+    '.BBBRRRRRRR...',
+    '.BBBRrrrrRR...',
+    '..BBRRRRRR....',
+    '....RRRRRR....',
+    '....PPPPPP....',
+    '....PP..PP....',
+    '....PP..PP....',
+    '....PP..PP....',
+    '...WWW..WWW...',
+    '...WWW..WWW...'
+  ],
+  run_0: [
+    '....HHHHHH....',
+    '...HHHHHHHH...',
+    '...HHSSSSHH...',
+    '...HSEESSSH...',
+    '...HSSSSSSH...',
+    '....RRRRRR....',
+    '..BBRRRRRR....',
+    '.BbBRRRRRRR...',
+    '.BBBRRRRRRR...',
+    '.BBBRrrrrRR...',
+    '..BBRRRRRR....',
+    '....PPPPPP....',
+    '...PPP..PPP...',
+    '..PPP....PPP..',
+    '..PP......PP..',
+    '.WWW......WWW.',
+    '.WWW......WWW.',
+    '..............'
+  ],
+  run_1: [
+    '..............',
+    '....HHHHHH....',
+    '...HHHHHHHH...',
+    '...HHSSSSHH...',
+    '...HSEESSSH...',
+    '...HSSSSSSH...',
+    '....RRRRRR....',
+    '..BBRRRRRR....',
+    '.BbBRRRRRRR...',
+    '.BBBRRRRRRR...',
+    '.BBBRrrrrRR...',
+    '..BBRRRRRR....',
+    '....PPPPPP....',
+    '....PP..PP....',
+    '....PP.PP.....',
+    '....WW.WW.....',
+    '....WW.WW.....',
+    '..............'
+  ],
+  run_2: [
+    '....HHHHHH....',
+    '...HHHHHHHH...',
+    '...HHSSSSHH...',
+    '...HSEESSSH...',
+    '...HSSSSSSH...',
+    '....RRRRRR....',
+    '..BBRRRRRR....',
+    '.BbBRRRRRRR...',
+    '.BBBRRRRRRR...',
+    '.BBBRrrrrRR...',
+    '..BBRRRRRR....',
+    '....PPPPPP....',
+    '....PP.PPP....',
+    '...PP....PP...',
+    '..PP......PP..',
+    '..WWW....WWW..',
+    '..WWW....WWW..',
+    '..............'
+  ],
+  run_3: [
+    '..............',
+    '....HHHHHH....',
+    '...HHHHHHHH...',
+    '...HHSSSSHH...',
+    '...HSEESSSH...',
+    '...HSSSSSSH...',
+    '....RRRRRR....',
+    '..BBRRRRRR....',
+    '.BbBRRRRRRR...',
+    '.BBBRRRRRRR...',
+    '.BBBRrrrrRR...',
+    '..BBRRRRRR....',
+    '....PPPPPP....',
+    '....PP..PP....',
+    '.....PP.PP....',
+    '.....WW.WW....',
+    '.....WW.WW....',
+    '..............'
+  ],
+  rise: [
+    '....HHHHHH....',
+    '...HHHHHHHH...',
+    '...HHSSSSHH...',
+    '...HSEESSSH...',
+    '...HSSSSSSH...',
+    '....RRRRRR.RR.',
+    '..BBRRRRRRRR..',
+    '.BbBRRRRRRR...',
+    '.BBBRRRRRRR...',
+    '.BBBRrrrrRR...',
+    '..BBRRRRRR....',
+    '....PPPPPP....',
+    '...PPP..PPP...',
+    '...PP....PPP..',
+    '..WWW.....WW..',
+    '..WWW.........',
+    '..............',
+    '..............'
+  ],
+  fall: [
+    '..RRHHHHHH.RR.',
+    '..RRHHHHHHHH..',
+    '...HHSSSSHH...',
+    '...HSEESSSH...',
+    '...HSSSSSSH...',
+    '....RRRRRR....',
+    '..BBRRRRRR....',
+    '.BbBRRRRRRR...',
+    '.BBBRRRRRRR...',
+    '.BBBRrrrrRR...',
+    '..BBRRRRRR....',
+    '....PPPPPP....',
+    '....PP..PP....',
+    '...PPP..PPP...',
+    '...WW....WW...',
+    '...WWW..WWW...',
+    '..............',
+    '..............'
+  ]
+};
+
+function drawMatrixFrame(scene, key, matrix) {
+  if (scene.textures.exists(key)) return;
+  const g = scene.make.graphics({ x: 0, y: 0, add: false });
+  const scale = 2;
+  for (let r = 0; r < matrix.length; r++) {
+    const row = matrix[r];
+    for (let c = 0; c < row.length; c++) {
+      const ch = row[c];
+      if (ch === '.') continue;
+      const color = HERO_PALETTE[ch];
+      if (color === undefined) continue;
+      g.fillStyle(color, 1);
+      g.fillRect(c * scale, r * scale, scale, scale);
+    }
+  }
+  g.generateTexture(key, 14 * scale, 18 * scale);
+  g.destroy();
+}
+
+function drawEchoMatrixFrame(scene, key, matrix) {
+  if (scene.textures.exists(key)) return;
+  const g = scene.make.graphics({ x: 0, y: 0, add: false });
+  const scale = 2;
+  const rows = matrix.length;
+  const cols = matrix[0].length;
+  const isSolid = (r, c) =>
+    r >= 0 && r < rows && c >= 0 && c < cols && matrix[r][c] !== '.';
+
+  // 1px lighter outline around silhouette (drawn on 30x38 texture with 1px padding)
+  g.fillStyle(0xffffff, 1);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (isSolid(r, c)) continue;
+      if (
+        isSolid(r - 1, c) ||
+        isSolid(r + 1, c) ||
+        isSolid(r, c - 1) ||
+        isSolid(r, c + 1)
+      ) {
+        g.fillRect(1 + c * scale, 1 + r * scale, scale, scale);
+      }
+    }
+  }
+
+  // Interior fill (slightly darker than pure white so outline reads 1px lighter when tinted)
+  g.fillStyle(0xc8d4ff, 1);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (isSolid(r, c)) {
+        g.fillRect(1 + c * scale, 1 + r * scale, scale, scale);
+      }
+    }
+  }
+
+  g.generateTexture(key, 14 * scale + 2, 18 * scale + 2);
+  g.destroy();
+}
+
+function hexToInt(hex) {
+  return Number.parseInt(hex.slice(1), 16);
+}
+
+export function generateTextures(scene) {
+  for (const [name, matrix] of Object.entries(HERO_FRAMES)) {
+    drawMatrixFrame(scene, `hero_${name}`, matrix);
+    drawEchoMatrixFrame(scene, `echo_${name}`, matrix);
+  }
+
+  const white = hexToInt(PALETTE.white);
+  const cyan = hexToInt(PALETTE.cyan);
+  const orange = hexToInt(PALETTE.orange);
+  const grass = hexToInt(PALETTE.grassTop);
+  const bgMid = hexToInt(PALETTE.bgMid);
+  const bgDeep = hexToInt(PALETTE.bgDeep);
+
+  if (!scene.textures.exists('pixel_4')) {
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(white, 1);
+    g.fillRect(0, 0, 4, 4);
+    g.generateTexture('pixel_4', 4, 4);
+    g.destroy();
+  }
+
+  if (!scene.textures.exists('pixel_2')) {
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(white, 1);
+    g.fillRect(0, 0, 2, 2);
+    g.generateTexture('pixel_2', 2, 2);
+    g.destroy();
+  }
+
+  if (!scene.textures.exists('ring_32')) {
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.lineStyle(2, white, 1);
+    g.strokeCircle(16, 16, 14);
+    g.generateTexture('ring_32', 32, 32);
+    g.destroy();
+  }
+
+  if (!scene.textures.exists('spawn_ring')) {
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.lineStyle(2, cyan, 0.45);
+    g.strokeEllipse(20, 35, 28, 8);
+    g.lineStyle(1, white, 0.25);
+    g.strokeEllipse(20, 35, 18, 4);
+    g.generateTexture('spawn_ring', TILE_SIZE, TILE_SIZE);
+    g.destroy();
+  }
+
+  if (!scene.textures.exists('spike_tile')) {
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    // Glow base
+    g.fillStyle(orange, 0.28);
+    g.fillRect(6, 34, 28, 6);
+    // Two orange-white spikes within hitbox x=6..34, y=20..40
+    g.fillStyle(orange, 1);
+    g.fillTriangle(6, 40, 13, 20, 20, 40);
+    g.fillTriangle(20, 40, 27, 20, 34, 40);
+    g.fillStyle(white, 1);
+    g.fillTriangle(10, 40, 13, 22, 16, 40);
+    g.fillTriangle(24, 40, 27, 22, 30, 40);
+    g.generateTexture('spike_tile', TILE_SIZE, TILE_SIZE);
+    g.destroy();
+  }
+
+  if (!scene.textures.exists('plate_off')) {
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(bgMid, 1);
+    g.fillRect(4, 32, 32, 8);
+    g.lineStyle(2, orange, 0.9);
+    g.strokeRect(4, 32, 32, 8);
+    g.fillStyle(orange, 0.85);
+    g.fillRect(8, 29, 24, 3);
+    g.generateTexture('plate_off', TILE_SIZE, TILE_SIZE);
+    g.destroy();
+  }
+
+  if (!scene.textures.exists('plate_on')) {
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(cyan, 0.25);
+    g.fillRect(2, 24, 36, 16);
+    g.fillStyle(grass, 1);
+    g.fillRect(4, 34, 32, 6);
+    g.lineStyle(2, white, 0.95);
+    g.strokeRect(4, 34, 32, 6);
+    g.generateTexture('plate_on', TILE_SIZE, TILE_SIZE);
+    g.destroy();
+  }
+
+  if (!scene.textures.exists('pad_off')) {
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(bgMid, 1);
+    g.fillPoints(
+      [
+        { x: 4, y: 36 },
+        { x: 10, y: 28 },
+        { x: 30, y: 28 },
+        { x: 36, y: 36 },
+        { x: 30, y: 40 },
+        { x: 10, y: 40 }
+      ],
+      true
+    );
+    g.lineStyle(2, cyan, 0.9);
+    g.strokePoints(
+      [
+        { x: 4, y: 36 },
+        { x: 10, y: 28 },
+        { x: 30, y: 28 },
+        { x: 36, y: 36 },
+        { x: 30, y: 40 },
+        { x: 10, y: 40 }
+      ],
+      true
+    );
+    g.fillStyle(orange, 1);
+    g.fillRect(19, 30, 2, 5);
+    g.fillRect(19, 34, 5, 2);
+    g.generateTexture('pad_off', TILE_SIZE, TILE_SIZE);
+    g.destroy();
+  }
+
+  if (!scene.textures.exists('pad_on')) {
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(orange, 0.3);
+    g.fillRect(2, 24, 36, 16);
+    g.fillStyle(orange, 1);
+    g.fillPoints(
+      [
+        { x: 4, y: 37 },
+        { x: 10, y: 30 },
+        { x: 30, y: 30 },
+        { x: 36, y: 37 },
+        { x: 30, y: 40 },
+        { x: 10, y: 40 }
+      ],
+      true
+    );
+    g.lineStyle(2, white, 1);
+    g.strokePoints(
+      [
+        { x: 4, y: 37 },
+        { x: 10, y: 30 },
+        { x: 30, y: 30 },
+        { x: 36, y: 37 },
+        { x: 30, y: 40 },
+        { x: 10, y: 40 }
+      ],
+      true
+    );
+    g.generateTexture('pad_on', TILE_SIZE, TILE_SIZE);
+    g.destroy();
+  }
+
+  if (!scene.textures.exists('door_closed_tile')) {
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(orange, 1);
+    g.fillRect(6, 0, 28, TILE_SIZE);
+    // Diagonal hazard stripes in deep navy for shape/pattern clarity
+    g.fillStyle(bgDeep, 1);
+    for (let y = -12; y < TILE_SIZE + 12; y += 12) {
+      g.fillTriangle(6, y, 34, y + 12, 34, y + 18);
+      g.fillTriangle(6, y, 34, y + 18, 6, y + 6);
+    }
+    g.lineStyle(2, white, 0.85);
+    g.strokeRect(7, 1, 26, TILE_SIZE - 2);
+    g.generateTexture('door_closed_tile', TILE_SIZE, TILE_SIZE);
+    g.destroy();
+  }
+
+  if (!scene.textures.exists('door_open_tile')) {
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.lineStyle(2, cyan, 0.45);
+    g.strokeRect(7, 1, 26, TILE_SIZE - 2);
+    g.fillStyle(cyan, 0.08);
+    g.fillRect(9, 2, 22, TILE_SIZE - 4);
+    g.generateTexture('door_open_tile', TILE_SIZE, TILE_SIZE);
+    g.destroy();
+  }
+
+  const ringDefs = [
+    { key: 'exit_ring_0', color: cyan, r: 17, gap: 0.7 },
+    { key: 'exit_ring_1', color: white, r: 12, gap: 0.9 },
+    { key: 'exit_ring_2', color: orange, r: 7, gap: 1.1 }
+  ];
+  for (const def of ringDefs) {
+    if (scene.textures.exists(def.key)) continue;
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.lineStyle(3, def.color, 0.95);
+    g.beginPath();
+    g.arc(20, 20, def.r, 0, Math.PI * 2 - def.gap, false);
+    g.strokePath();
+    g.generateTexture(def.key, TILE_SIZE, TILE_SIZE);
+    g.destroy();
+  }
+}
