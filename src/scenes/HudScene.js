@@ -173,12 +173,27 @@ export default class HudScene extends Phaser.Scene {
       this.hintToggled = !this.hintToggled;
     };
     this._onShowIntro = () => this._showIntroBanner();
+    this._onToast = (msg) => this._showToast(msg);
 
     if (this.emitter) {
       this.emitter.on('hud:update', this._onHudUpdate);
       this.emitter.on('hud:toggleHint', this._onToggleHint);
       this.emitter.on('hud:intro', this._onShowIntro);
+      this.emitter.on('hud:toast', this._onToast);
     }
+
+    this.toastText = this.add
+      .text(CANVAS_WIDTH / 2, 92, '', {
+        fontFamily: FONT_FAMILY,
+        fontSize: '11px',
+        color: PALETTE.orange,
+        stroke: PALETTE.bgDeep,
+        strokeThickness: 4
+      })
+      .setOrigin(0.5)
+      .setDepth(130)
+      .setAlpha(0);
+    this.toastTimer = null;
 
     this._showIntroBanner();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
@@ -293,6 +308,24 @@ export default class HudScene extends Phaser.Scene {
     };
     this.touchVisible = showTouch;
     this.input.on('pointerdown', this._onFirstTouchPointer);
+  }
+
+  _showToast(message) {
+    if (!this.toastText) return;
+    if (this.toastTimer) {
+      this.toastTimer.remove(false);
+      this.toastTimer = null;
+    }
+    this.tweens.killTweensOf(this.toastText);
+    this.toastText.setText(message).setAlpha(1);
+    this.toastTimer = this.time.delayedCall(1000, () => {
+      if (!this.toastText || !this.toastText.scene) return;
+      this.tweens.add({
+        targets: this.toastText,
+        alpha: 0,
+        duration: 250
+      });
+    });
   }
 
   _showIntroBanner() {
@@ -488,6 +521,10 @@ export default class HudScene extends Phaser.Scene {
       this.input.off('pointerdown', this._onFirstTouchPointer);
       this._onFirstTouchPointer = null;
     }
+    if (this.toastTimer) {
+      this.toastTimer.remove(false);
+      this.toastTimer = null;
+    }
     if (this.introTimer) {
       this.introTimer.remove(false);
       this.introTimer = null;
@@ -496,6 +533,7 @@ export default class HudScene extends Phaser.Scene {
       this.emitter.off('hud:update', this._onHudUpdate);
       this.emitter.off('hud:toggleHint', this._onToggleHint);
       this.emitter.off('hud:intro', this._onShowIntro);
+      this.emitter.off('hud:toast', this._onToast);
       this.emitter = null;
     }
   }
