@@ -61,3 +61,28 @@ export function recordLevelClear(levelId, stars, chaptersUsed, totalLevels = 6) 
   saveSaveData(data);
   return data;
 }
+
+export function setMutedPreference(muted) {
+  const data = loadSaveData();
+  data.muted = Boolean(muted);
+  saveSaveData(data);
+  return data;
+}
+
+export function setReduceEffectsPreference(reduceEffects) {
+  const data = loadSaveData();
+  data.reduceEffects = Boolean(reduceEffects);
+  saveSaveData(data);
+  return data;
+}
+
+export function getContinueLevelIndex(levels) {
+  const data = loadSaveData();
+  for (let i = 0; i < levels.length; i++) {
+    const id = levels[i].id;
+    if (id <= data.unlocked && Number(data.stars[id] || 0) === 0) {
+      return i;
+    }
+  }
+  return Math.max(0, Math.min(levels.length - 1, data.unlocked - 1));
+}
