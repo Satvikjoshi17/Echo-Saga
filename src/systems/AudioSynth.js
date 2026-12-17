@@ -177,9 +177,18 @@ export class AudioSynth {
       case 'ui_click':
         this._tone('sine', 880, 880, 0.05, 0.18);
         break;
+      case 'echo_land':
+        this._tone('triangle', 587.33, 587.33, 0.06, 0.2, 0);
+        this._tone('sine', 587.33, 880, 0.11, 0.18, 0);
+        this._tone('sine', 880, 880, 0.07, 0.22, 0.045);
+        break;
       default:
         break;
     }
+  }
+
+  playEchoLand() {
+    this.play('echo_land');
   }
 }
 

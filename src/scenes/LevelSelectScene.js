@@ -23,14 +23,14 @@ export default class LevelSelectScene extends Phaser.Scene {
     this.selectedIdx = Math.min(LEVELS.length - 1, Math.max(0, this.saveData.unlocked - 1));
 
     this.add
-      .rectangle(cx, 62, 480, 52, hexToInt(PALETTE.bgDeep), 0.88)
+      .rectangle(cx, 54, 480, 44, hexToInt(PALETTE.bgDeep), 0.88)
       .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.4)
       .setDepth(10);
 
     this.add
-      .text(cx, 62, 'SELECT CHAPTER', {
+      .text(cx, 54, 'SELECT CHAPTER', {
         fontFamily: FONT_FAMILY,
-        fontSize: '28px',
+        fontSize: '26px',
         color: PALETTE.orange,
         stroke: PALETTE.white,
         strokeThickness: 3
@@ -41,11 +41,11 @@ export default class LevelSelectScene extends Phaser.Scene {
     this.cards = [];
     const cols = 3;
     const cardW = 340;
-    const cardH = 178;
+    const cardH = 128;
     const gapX = 36;
-    const gapY = 34;
+    const gapY = 22;
     const startX = cx - (cardW + gapX);
-    const startY = 230;
+    const startY = 166;
 
     LEVELS.forEach((lvl, idx) => {
       const col = idx % cols;
@@ -54,12 +54,15 @@ export default class LevelSelectScene extends Phaser.Scene {
       const y = startY + row * (cardH + gapY);
 
       const unlocked = lvl.id <= this.saveData.unlocked;
+      const isAct2 = Boolean(lvl.echoPlatforms || lvl.act === 2);
       const stars = Number(this.saveData.stars[lvl.id] || 0);
       const bestChap = this.saveData.bestChapters[lvl.id];
 
+      const cardFill = isAct2 ? 0x18235e : hexToInt(PALETTE.bgMid);
+      const strokeAlpha = unlocked ? (isAct2 ? 0.92 : 0.7) : isAct2 ? 0.4 : 0.25;
       const bg = this.add
-        .rectangle(x, y, cardW, cardH, hexToInt(PALETTE.bgMid), unlocked ? 0.96 : 0.72)
-        .setStrokeStyle(2, hexToInt(PALETTE.cyan), unlocked ? 0.7 : 0.25)
+        .rectangle(x, y, cardW, cardH, cardFill, unlocked ? 0.96 : 0.72)
+        .setStrokeStyle(2, hexToInt(PALETTE.cyan), strokeAlpha)
         .setDepth(10);
 
       if (unlocked) {
@@ -75,17 +78,18 @@ export default class LevelSelectScene extends Phaser.Scene {
         });
       }
 
+      const idLabel = String(lvl.id).padStart(2, '0');
       this.add
-        .text(x - cardW / 2 + 16, y - cardH / 2 + 16, `0${lvl.id}`, {
+        .text(x - cardW / 2 + 14, y - cardH / 2 + 12, idLabel, {
           fontFamily: FONT_FAMILY,
-          fontSize: '18px',
+          fontSize: '16px',
           color: unlocked ? PALETTE.cyan : '#5c6499'
         })
         .setOrigin(0, 0)
         .setDepth(12);
 
       this.add
-        .text(x + cardW / 2 - 16, y - cardH / 2 + 20, `PAR ${lvl.par}`, {
+        .text(x + cardW / 2 - 14, y - cardH / 2 + 16, `PAR ${lvl.par}`, {
           fontFamily: FONT_FAMILY,
           fontSize: '10px',
           color: unlocked ? PALETTE.white : '#5c6499'
@@ -93,10 +97,25 @@ export default class LevelSelectScene extends Phaser.Scene {
         .setOrigin(1, 0)
         .setDepth(12);
 
+      if (isAct2) {
+        this.add
+          .rectangle(x, y - cardH / 2 + 20, 112, 18, hexToInt(PALETTE.bgDeep), 0.95)
+          .setStrokeStyle(1, hexToInt(PALETTE.cyan), unlocked ? 0.9 : 0.42)
+          .setDepth(11);
+        this.add
+          .text(x, y - cardH / 2 + 20, 'HARD-LIGHT', {
+            fontFamily: FONT_FAMILY,
+            fontSize: '8px',
+            color: unlocked ? PALETTE.cyan : '#6e8ea8'
+          })
+          .setOrigin(0.5)
+          .setDepth(12);
+      }
+
       this.add
-        .text(x, y - 16, lvl.name.toUpperCase(), {
+        .text(x, y - 10, lvl.name.toUpperCase(), {
           fontFamily: FONT_FAMILY,
-          fontSize: '14px',
+          fontSize: '13px',
           color: unlocked ? PALETTE.white : '#6e76a8',
           align: 'center',
           wordWrap: { width: cardW - 28 }
@@ -107,9 +126,9 @@ export default class LevelSelectScene extends Phaser.Scene {
       if (unlocked) {
         const starStr = '★'.repeat(stars) + '☆'.repeat(3 - stars);
         this.add
-          .text(x, y + 26, starStr, {
+          .text(x, y + 20, starStr, {
             fontFamily: FONT_FAMILY,
-            fontSize: '20px',
+            fontSize: '18px',
             color: stars > 0 ? PALETTE.orange : '#50598a'
           })
           .setOrigin(0.5)
@@ -118,7 +137,7 @@ export default class LevelSelectScene extends Phaser.Scene {
         const bestLabel =
           typeof bestChap === 'number' ? `BEST: ${bestChap} CH` : lvl.chapterTitle.toUpperCase();
         this.add
-          .text(x, y + 60, bestLabel, {
+          .text(x, y + 46, bestLabel, {
             fontFamily: FONT_FAMILY,
             fontSize: '9px',
             color: PALETTE.cyan
@@ -128,33 +147,33 @@ export default class LevelSelectScene extends Phaser.Scene {
       } else {
         // Drawn pixel lock icon
         const lockGfx = this.add.graphics().setDepth(12);
-        lockGfx.lineStyle(3, 0x7c84b8, 1);
-        lockGfx.strokeRect(x - 10, y + 18, 20, 16);
+        lockGfx.lineStyle(2.5, 0x7c84b8, 1);
+        lockGfx.strokeRect(x - 9, y + 12, 18, 14);
         lockGfx.beginPath();
-        lockGfx.arc(x, y + 18, 7, Math.PI, 0, false);
+        lockGfx.arc(x, y + 12, 6, Math.PI, 0, false);
         lockGfx.strokePath();
 
         this.add
-          .text(x, y + 54, 'LOCKED', {
+          .text(x, y + 44, 'LOCKED', {
             fontFamily: FONT_FAMILY,
-            fontSize: '11px',
+            fontSize: '10px',
             color: '#7c84b8'
           })
           .setOrigin(0.5)
           .setDepth(12);
       }
 
-      this.cards.push({ bg, unlocked, idx });
+      this.cards.push({ bg, unlocked, idx, isAct2 });
     });
 
-    // Back button (index 6 in keyboard nav)
+    // Back button (index LEVELS.length in keyboard nav)
     const backBtn = this.add
-      .rectangle(cx, CANVAS_HEIGHT - 74, 240, 44, hexToInt(PALETTE.bgMid), 0.96)
+      .rectangle(cx, CANVAS_HEIGHT - 84, 240, 44, hexToInt(PALETTE.bgMid), 0.96)
       .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.7)
       .setDepth(10)
       .setInteractive({ useHandCursor: true });
     const backTxt = this.add
-      .text(cx, CANVAS_HEIGHT - 74, 'BACK', {
+      .text(cx, CANVAS_HEIGHT - 84, 'BACK', {
         fontFamily: FONT_FAMILY,
         fontSize: '14px',
         color: PALETTE.white
@@ -203,15 +222,21 @@ export default class LevelSelectScene extends Phaser.Scene {
         audioSynth.play('ui_click');
         this._refreshSelection();
       } else if (k === 'ArrowDown' || k === 's' || k === 'S') {
-        if (this.selectedIdx < 3) this.selectedIdx += 3;
-        else if (this.selectedIdx < 6) this.selectedIdx = 6;
-        else this.selectedIdx = 0;
+        if (this.selectedIdx < LEVELS.length) {
+          this.selectedIdx = this.selectedIdx + 3 < LEVELS.length ? this.selectedIdx + 3 : LEVELS.length;
+        } else {
+          this.selectedIdx = 0;
+        }
         audioSynth.play('ui_click');
         this._refreshSelection();
       } else if (k === 'ArrowUp' || k === 'w' || k === 'W') {
-        if (this.selectedIdx === 6) this.selectedIdx = 4;
-        else if (this.selectedIdx >= 3) this.selectedIdx -= 3;
-        else this.selectedIdx = 6;
+        if (this.selectedIdx === LEVELS.length) {
+          this.selectedIdx = Math.max(0, LEVELS.length - 2);
+        } else if (this.selectedIdx >= 3) {
+          this.selectedIdx -= 3;
+        } else {
+          this.selectedIdx = LEVELS.length;
+        }
         audioSynth.play('ui_click');
         this._refreshSelection();
       } else if (k === 'm' || k === 'M') {
@@ -257,7 +282,7 @@ export default class LevelSelectScene extends Phaser.Scene {
       const card = this.cards[i];
       const active = i === this.selectedIdx;
       const stroke = active ? PALETTE.orange : PALETTE.cyan;
-      const alpha = active ? 1 : card.unlocked ? 0.65 : 0.25;
+      const alpha = active ? 1 : card.unlocked ? (card.isAct2 ? 0.92 : 0.65) : card.isAct2 ? 0.4 : 0.25;
       card.bg.setStrokeStyle(active ? 3 : 2, hexToInt(stroke), alpha);
     }
     const backActive = this.selectedIdx === LEVELS.length;

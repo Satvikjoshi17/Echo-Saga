@@ -18,9 +18,15 @@ export function loadSaveData() {
       return { ...DEFAULT_SAVE, stars: {}, bestChapters: {} };
     }
     const parsed = JSON.parse(raw);
+    const stars = parsed.stars && typeof parsed.stars === 'object' ? { ...parsed.stars } : {};
+    let unlocked = typeof parsed.unlocked === 'number' ? Math.max(1, parsed.unlocked) : 1;
+    // Forward migration: v1.0 saves that cleared Level 6 automatically unlock Act II (Level 7)
+    if (Number(stars[6] || 0) > 0 && unlocked < 7) {
+      unlocked = 7;
+    }
     return {
-      unlocked: typeof parsed.unlocked === 'number' ? Math.max(1, parsed.unlocked) : 1,
-      stars: parsed.stars && typeof parsed.stars === 'object' ? { ...parsed.stars } : {},
+      unlocked,
+      stars,
       bestChapters:
         parsed.bestChapters && typeof parsed.bestChapters === 'object'
           ? { ...parsed.bestChapters }
@@ -45,7 +51,7 @@ export function saveSaveData(data) {
   }
 }
 
-export function recordLevelClear(levelId, stars, chaptersUsed, totalLevels = 6) {
+export function recordLevelClear(levelId, stars, chaptersUsed, totalLevels = 9) {
   const data = loadSaveData();
   const prevStars = Number(data.stars[levelId] || 0);
   if (stars > prevStars) {

@@ -53,12 +53,18 @@ export default class ReplayScene extends Phaser.Scene {
     this.accumulator = 0;
     this.loopPauseMs = 0;
     this.starTimers = [];
+    this._echoSyncOpts = {
+      echoPlatforms: Boolean(this.parsedLevel.echoPlatforms),
+      ridingEchoIndex: -1,
+      landedOnEcho: false,
+      dtSec: 0
+    };
 
     this._createLaneTimeline();
     this._createSummaryCard();
 
     this.levelRenderer.sync(this.playback.worldState, this.playback.padDurationTicks, 0);
-    this.actorSprites.syncEchoes(this.recordings, 0, true);
+    this.actorSprites.syncEchoes(this.recordings, 0, true, this._echoSyncOpts);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
   }
@@ -330,7 +336,8 @@ export default class ReplayScene extends Phaser.Scene {
 
     const displayTick = Math.max(0, this.playback.tickCount - 1);
     this.levelRenderer.sync(this.playback.worldState, this.playback.padDurationTicks, clampedDelta / 1000);
-    this.actorSprites.syncEchoes(this.recordings, displayTick, true);
+    this._echoSyncOpts.dtSec = clampedDelta / 1000;
+    this.actorSprites.syncEchoes(this.recordings, displayTick, true, this._echoSyncOpts);
 
     const ratio = Math.min(1, this.playback.tickCount / Math.max(1, this.playback.maxTicks));
     this.playhead.x = LANE_X + Math.round(LANE_W * ratio);

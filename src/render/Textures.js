@@ -274,6 +274,24 @@ export function generateTextures(scene) {
     g.destroy();
   }
 
+  if (!scene.textures.exists('echo_crown')) {
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    // Angled cyan end-brackets (tinted with echo color at runtime)
+    g.fillStyle(0xb8fcff, 0.95);
+    g.fillRect(0, 2, 2, 4);
+    g.fillRect(2, 1, 2, 3);
+    g.fillRect(30, 2, 2, 4);
+    g.fillRect(28, 1, 2, 3);
+    // Horizontal hard-light bridge + bright white energy core
+    g.fillStyle(0xd8feff, 0.95);
+    g.fillRect(4, 1, 24, 4);
+    g.fillStyle(0xffffff, 1);
+    g.fillRect(5, 2, 22, 2);
+    g.fillRect(4, 1, 24, 1);
+    g.generateTexture('echo_crown', 32, 6);
+    g.destroy();
+  }
+
   if (!scene.textures.exists('spawn_ring')) {
     const g = scene.make.graphics({ x: 0, y: 0, add: false });
     g.lineStyle(2, cyan, 0.45);

@@ -17,7 +17,7 @@ export function buildShareText({ levelNumber, levelName, stars, chaptersUsed, pa
   );
 }
 
-export function buildEndingShareText({ totalStars, maxStars = 18, totalChapters, totalPar = 17, url }) {
+export function buildEndingShareText({ totalStars, maxStars = 27, totalChapters, totalPar = 26, url }) {
   const pageUrl =
     typeof url === 'string'
       ? url
