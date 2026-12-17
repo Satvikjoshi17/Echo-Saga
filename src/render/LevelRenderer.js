@@ -9,6 +9,8 @@ import {
   FONT_FAMILY
 } from '../config.js';
 
+let tilemapCounter = 0;
+
 function hexToInt(hex) {
   return Number.parseInt(hex.slice(1), 16);
 }
@@ -21,7 +23,7 @@ export class LevelRenderer {
     this.scene = scene;
     this.level = parsedLevel;
     this.objects = [];
-    this.tilemapTextureKey = `tilemap_lvl_${parsedLevel.id}_${Date.now()}`;
+    this.tilemapTextureKey = `tilemap_lvl_${parsedLevel.id}_${++tilemapCounter}`;
 
     this._bakeTilemap();
     this._createEntities();

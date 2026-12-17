@@ -73,8 +73,7 @@ export default class GameScene extends Phaser.Scene {
     this._onVisibilityPause = () => {
       this.accumulator = 0;
       if (this.inputController) {
-        this.inputController.clearEdges();
-        this.inputController.releaseAllTouch();
+        this.inputController.resetAll();
       }
       if (!this.transitioning && !this.scene.isPaused('GameScene') && !this.scene.isActive('PauseScene')) {
         this._openPauseMenu();
@@ -103,8 +102,7 @@ export default class GameScene extends Phaser.Scene {
   _openPauseMenu() {
     if (this.transitioning || this.scene.isActive('PauseScene')) return;
     this.accumulator = 0;
-    this.inputController.clearEdges();
-    this.inputController.releaseAllTouch();
+    this.inputController.resetAll();
     this.scene.pause('GameScene');
     if (this.scene.isActive('HudScene')) {
       this.scene.pause('HudScene');
@@ -114,8 +112,7 @@ export default class GameScene extends Phaser.Scene {
       onResume: () => {
         this.accumulator = 0;
         if (this.inputController) {
-          this.inputController.clearEdges();
-          this.inputController.releaseAllTouch();
+          this.inputController.resetAll();
         }
       },
       onReduceEffects: (val) => {
@@ -213,6 +210,7 @@ export default class GameScene extends Phaser.Scene {
       this.registry.set('muted', nextMuted);
       setMutedPreference(nextMuted);
       if (!nextMuted) audioSynth.play('ui_click');
+      this.hudEmitter.emit('hud:toast', nextMuted ? 'SOUND: OFF' : 'SOUND: ON');
     }
 
     if (this.transitioning) {

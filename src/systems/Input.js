@@ -123,6 +123,14 @@ export class InputController {
     this._touchHeld.jump = false;
   }
 
+  resetAll() {
+    this.clearEdges();
+    this.releaseAllTouch();
+    if (this.kb && this.kb.resetKeys) {
+      this.kb.resetKeys();
+    }
+  }
+
   triggerAction(action) {
     if (action in this._pending) {
       this._pending[action] = true;
