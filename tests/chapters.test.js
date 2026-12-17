@@ -5,6 +5,7 @@ import { parseLevel } from '../src/core/LevelParser.js';
 import { ChapterManager, computeStars } from '../src/core/ChapterManager.js';
 import { Playback } from '../src/core/Playback.js';
 import { buildShareText } from '../src/systems/Share.js';
+import { AudioSynth } from '../src/systems/AudioSynth.js';
 import { RULES, TICK_RATE } from '../src/config.js';
 
 function input(opts = {}) {
@@ -194,4 +195,31 @@ test('Share text matches exact format and chapter square emoji order', () => {
     seven,
     'ECHO SAGA - Level 6 "Saga\'s End"\n⭐  🟦🟪🟩🟧🟨⬜🟥 (7 chapters, par 4)\nhttps://example.com/'
   );
+});
+
+test('AudioSynth handles mute state and missing Web Audio cleanly', () => {
+  const synth = new AudioSynth();
+  assert.equal(synth.muted, false);
+  synth.setMuted(true);
+  assert.equal(synth.muted, true);
+  assert.doesNotThrow(() => {
+    synth.resume();
+    for (const fx of [
+      'jump',
+      'land',
+      'plate_on',
+      'plate_off',
+      'pad_fire',
+      'door_open',
+      'door_close',
+      'commit',
+      'chapter_start',
+      'death',
+      'exit',
+      'star',
+      'ui_click'
+    ]) {
+      synth.play(fx, 1);
+    }
+  });
 });

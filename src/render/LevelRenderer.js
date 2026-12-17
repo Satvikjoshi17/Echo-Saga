@@ -106,14 +106,20 @@ export class LevelRenderer {
 
     // Plates
     this.plateSprites = [];
+    this.platePulseTime = 0;
     for (let i = 0; i < plates.length; i++) {
       const sprites = [];
       for (const tile of plates[i].tiles) {
+        const glowRect = this.scene.add
+          .rectangle(tile.col * TILE_SIZE + 20, tile.row * TILE_SIZE + 34, 34, 12, hexToInt(PALETTE.cyan), 0)
+          .setDepth(19);
+        this.objects.push(glowRect);
+
         const spr = this.scene.add
           .image(tile.col * TILE_SIZE, tile.row * TILE_SIZE, 'plate_off')
           .setOrigin(0, 0)
           .setDepth(20);
-        sprites.push(spr);
+        sprites.push({ spr, glowRect });
         this.objects.push(spr);
 
         if (plates.length > 1) {
@@ -226,14 +232,19 @@ export class LevelRenderer {
 
   sync(worldState, padDurationTicks, dtSec) {
     const { platePressed, padActive, padTimers, doorOpen } = worldState;
+    this.platePulseTime += dtSec * 6;
+    const pulseAlpha = 0.22 + 0.14 * Math.sin(this.platePulseTime);
 
     for (let i = 0; i < this.plateSprites.length; i++) {
-      const key = platePressed[i] === 1 ? 'plate_on' : 'plate_off';
+      const pressed = platePressed[i] === 1;
+      const key = pressed ? 'plate_on' : 'plate_off';
       const list = this.plateSprites[i];
       for (let j = 0; j < list.length; j++) {
-        if (list[j].texture.key !== key) {
-          list[j].setTexture(key);
+        const entry = list[j];
+        if (entry.spr.texture.key !== key) {
+          entry.spr.setTexture(key);
         }
+        entry.glowRect.setFillStyle(hexToInt(PALETTE.cyan), pressed ? pulseAlpha : 0);
       }
     }
 

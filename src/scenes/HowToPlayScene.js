@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { CANVAS_WIDTH, CANVAS_HEIGHT, PALETTE, ECHO_COLORS, FONT_FAMILY } from '../config.js';
 import { audioSynth } from '../systems/AudioSynth.js';
+import { setMutedPreference } from '../systems/Storage.js';
+import { ParallaxBackground } from '../render/Effects.js';
 
 function hexToInt(hex) {
   return Number.parseInt(hex.slice(1), 16);
@@ -14,6 +16,7 @@ export default class HowToPlayScene extends Phaser.Scene {
   create() {
     const cx = CANVAS_WIDTH / 2;
     this.cameras.main.setBackgroundColor(PALETTE.bgDeep);
+    this.parallax = new ParallaxBackground(this);
 
     this.add
       .text(cx, 54, 'HOW TO PLAY', {
@@ -173,7 +176,13 @@ export default class HowToPlayScene extends Phaser.Scene {
     backBtn.on('pointerout', () => backTxt.setColor(PALETTE.orange));
 
     this._onKeyDown = (event) => {
-      if (event.key === 'Escape' || event.key === 'Enter' || event.key === ' ') {
+      if (event.key === 'm' || event.key === 'M') {
+        const nextMuted = !audioSynth.muted;
+        audioSynth.setMuted(nextMuted);
+        this.registry.set('muted', nextMuted);
+        setMutedPreference(nextMuted);
+        if (!nextMuted) audioSynth.play('ui_click');
+      } else if (event.key === 'Escape' || event.key === 'Enter' || event.key === ' ') {
         goBack();
       }
     };
@@ -182,6 +191,16 @@ export default class HowToPlayScene extends Phaser.Scene {
       if (this.input.keyboard && this._onKeyDown) {
         this.input.keyboard.off('keydown', this._onKeyDown);
       }
+      if (this.parallax) {
+        this.parallax.destroy();
+        this.parallax = null;
+      }
     });
+  }
+
+  update(_time, delta) {
+    if (this.parallax) {
+      this.parallax.update(Math.min(delta, 100) / 1000);
+    }
   }
 }

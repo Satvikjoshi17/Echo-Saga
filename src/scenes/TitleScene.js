@@ -1,5 +1,11 @@
 import Phaser from 'phaser';
-import { CANVAS_WIDTH, CANVAS_HEIGHT, PALETTE, FONT_FAMILY } from '../config.js';
+import {
+  CANVAS_WIDTH,
+  CANVAS_HEIGHT,
+  PALETTE,
+  ECHO_COLORS,
+  FONT_FAMILY
+} from '../config.js';
 import { LEVELS } from '../core/levels.js';
 import {
   getContinueLevelIndex,
@@ -7,6 +13,7 @@ import {
   setMutedPreference
 } from '../systems/Storage.js';
 import { audioSynth } from '../systems/AudioSynth.js';
+import { ParallaxBackground } from '../render/Effects.js';
 
 function hexToInt(hex) {
   return Number.parseInt(hex.slice(1), 16);
@@ -22,30 +29,36 @@ export default class TitleScene extends Phaser.Scene {
     const cy = CANVAS_HEIGHT / 2;
 
     this.cameras.main.setBackgroundColor(PALETTE.bgDeep);
+    this.parallax = new ParallaxBackground(this);
+
+    this._createTitleDemo();
 
     this.add
       .rectangle(cx, cy, CANVAS_WIDTH - 48, CANVAS_HEIGHT - 48)
-      .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.35);
+      .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.35)
+      .setDepth(10);
 
     this.add
-      .text(cx, 170, 'ECHO SAGA', {
+      .text(cx, 160, 'ECHO SAGA', {
         fontFamily: FONT_FAMILY,
         fontSize: '58px',
         color: PALETTE.orange,
         stroke: PALETTE.white,
         strokeThickness: 5
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(20);
 
     this.add
-      .text(cx, 250, 'Every attempt becomes a chapter. Every chapter becomes your ally.', {
+      .text(cx, 236, 'Every attempt becomes a chapter. Every chapter becomes your ally.', {
         fontFamily: FONT_FAMILY,
         fontSize: '13px',
         color: PALETTE.white,
         align: 'center',
         wordWrap: { width: CANVAS_WIDTH - 160 }
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(20);
 
     const continueIdx = getContinueLevelIndex(LEVELS);
     const save = loadSaveData();
@@ -73,14 +86,15 @@ export default class TitleScene extends Phaser.Scene {
     this.selectedIdx = 0;
     this.menuItems = [];
 
-    const startY = 345;
-    const gapY = 64;
+    const startY = 315;
+    const gapY = 60;
 
     menuSpecs.forEach((spec, idx) => {
       const y = startY + idx * gapY;
       const box = this.add
-        .rectangle(cx, y, 360, 48, hexToInt(PALETTE.bgMid), 0.92)
+        .rectangle(cx, y, 360, 46, hexToInt(PALETTE.bgMid), 0.92)
         .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.65)
+        .setDepth(20)
         .setInteractive({ useHandCursor: true });
 
       const initialText = typeof spec.label === 'function' ? spec.label() : spec.label;
@@ -90,7 +104,8 @@ export default class TitleScene extends Phaser.Scene {
           fontSize: '15px',
           color: PALETTE.white
         })
-        .setOrigin(0.5);
+        .setOrigin(0.5)
+        .setDepth(21);
 
       box.on('pointerover', () => {
         this.selectedIdx = idx;
@@ -106,12 +121,13 @@ export default class TitleScene extends Phaser.Scene {
     });
 
     this.add
-      .text(cx, CANVAS_HEIGHT - 54, 'ARROWS / W S: SELECT   ENTER / SPACE: CONFIRM   M: MUTE', {
+      .text(cx, CANVAS_HEIGHT - 36, 'ARROWS / W S: SELECT   ENTER / SPACE: CONFIRM   M: MUTE', {
         fontFamily: FONT_FAMILY,
         fontSize: '10px',
         color: PALETTE.cyan
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(20);
 
     this._refreshSelection();
 
@@ -139,7 +155,48 @@ export default class TitleScene extends Phaser.Scene {
       if (this.input.keyboard && this._onKeyDown) {
         this.input.keyboard.off('keydown', this._onKeyDown);
       }
+      if (this.parallax) {
+        this.parallax.destroy();
+        this.parallax = null;
+      }
     });
+  }
+
+  _createTitleDemo() {
+    const floorY = 640;
+    this.demoTime = 0;
+
+    // Stone floor strip for the looping title attract demo
+    this.add
+      .rectangle(CANVAS_WIDTH / 2, floorY + 12, CANVAS_WIDTH - 96, 24, hexToInt(PALETTE.stone), 0.9)
+      .setDepth(5);
+    this.add
+      .rectangle(CANVAS_WIDTH / 2, floorY + 2, CANVAS_WIDTH - 96, 4, hexToInt(PALETTE.grassTop), 1)
+      .setDepth(6);
+
+    this.demoPlate = this.add.image(420, floorY - 20, 'plate_on').setDepth(6);
+    this.demoPortal = this.add.image(1040, floorY - 20, 'exit_ring_0').setDepth(6);
+
+    this.demoEcho1 = this.add
+      .sprite(420, floorY, 'echo_idle_0')
+      .setOrigin(0.5, 1)
+      .setTint(hexToInt(ECHO_COLORS[0]))
+      .setAlpha(0.6)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(7);
+
+    this.demoEcho2 = this.add
+      .sprite(240, floorY, 'echo_run_0')
+      .setOrigin(0.5, 1)
+      .setTint(hexToInt(ECHO_COLORS[1]))
+      .setAlpha(0.6)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(7);
+
+    this.demoHero = this.add
+      .sprite(180, floorY, 'hero_run_0')
+      .setOrigin(0.5, 1)
+      .setDepth(8);
   }
 
   _toggleMute() {
@@ -160,5 +217,39 @@ export default class TitleScene extends Phaser.Scene {
       item.box.setFillStyle(hexToInt(active ? PALETTE.stone : PALETTE.bgMid), 0.95);
       item.txt.setColor(active ? PALETTE.orange : PALETTE.white);
     }
+  }
+
+  update(_time, delta) {
+    const dtSec = Math.min(delta, 100) / 1000;
+    if (this.parallax) {
+      this.parallax.update(dtSec);
+    }
+
+    // Looping attract choreography: Echo 1 walks to plate, Echo 2 & Hero run toward exit
+    this.demoTime = (this.demoTime + dtSec) % 5.0;
+    const frameIdx = Math.floor(this.demoTime * 10) % 4;
+    const floorY = 640;
+
+    // Echo 1 (cyan): runs 160 -> 420 then stands on plate
+    const e1t = Math.min(1, this.demoTime / 1.4);
+    this.demoEcho1.x = 160 + e1t * 260;
+    this.demoEcho1.setTexture(e1t < 1 ? `echo_run_${frameIdx}` : 'echo_idle_0');
+    this.demoPlate.setTexture(e1t >= 0.95 ? 'plate_on' : 'plate_off');
+
+    // Echo 2 (magenta): runs 160 -> 880 with a little hop mid-way
+    const e2t = Math.min(1, Math.max(0, (this.demoTime - 0.3) / 3.2));
+    this.demoEcho2.x = 160 + e2t * 720;
+    const hop2 = e2t > 0.4 && e2t < 0.65 ? Math.sin(((e2t - 0.4) / 0.25) * Math.PI) * 52 : 0;
+    this.demoEcho2.y = floorY - hop2;
+    this.demoEcho2.setTexture(hop2 > 2 ? 'echo_rise' : e2t < 1 ? `echo_run_${frameIdx}` : 'echo_idle_0');
+
+    // Live Hero: runs 160 -> 1040 across the ledge
+    const ht = Math.min(1, Math.max(0, (this.demoTime - 0.7) / 3.6));
+    this.demoHero.x = 160 + ht * 880;
+    const hopH = ht > 0.42 && ht < 0.64 ? Math.sin(((ht - 0.42) / 0.22) * Math.PI) * 56 : 0;
+    this.demoHero.y = floorY - hopH;
+    this.demoHero.setTexture(hopH > 2 ? 'hero_rise' : ht < 1 ? `hero_run_${frameIdx}` : 'hero_idle_0');
+
+    this.demoPortal.rotation += dtSec * 1.8;
   }
 }
