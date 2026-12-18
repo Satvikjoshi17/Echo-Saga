@@ -194,7 +194,7 @@ export default class HudScene extends Phaser.Scene {
       .setDepth(10);
 
     this.controlsText = this.add
-      .text(CANVAS_WIDTH / 2, 694, '', {
+      .text(CANVAS_WIDTH / 2 - 44, 694, '', {
         fontFamily: FONT_FAMILY,
         fontSize: '9px',
         color: PALETTE.white
@@ -202,9 +202,21 @@ export default class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(10);
 
+    this.musicIndicatorText = this.add
+      .text(CANVAS_WIDTH - 16, 694, '♪ 0', {
+        fontFamily: FONT_FAMILY,
+        fontSize: '9px',
+        color: PALETTE.cyan
+      })
+      .setOrigin(1, 0.5)
+      .setDepth(10);
+
+    this.isRewindingHud = false;
+
     this._createTouchControls();
 
     this._onHudUpdate = (snapshot) => this._applySnapshot(snapshot);
+    this._onHudRewind = (payload) => this._applyRewind(payload);
     this._onToggleHint = () => {
       this.hintToggled = !this.hintToggled;
     };
@@ -213,6 +225,7 @@ export default class HudScene extends Phaser.Scene {
 
     if (this.emitter) {
       this.emitter.on('hud:update', this._onHudUpdate);
+      this.emitter.on('hud:rewind', this._onHudRewind);
       this.emitter.on('hud:toggleHint', this._onToggleHint);
       this.emitter.on('hud:intro', this._onShowIntro);
       this.emitter.on('hud:toast', this._onToast);
@@ -357,7 +370,8 @@ export default class HudScene extends Phaser.Scene {
     this.toastText.setText(message);
     this.toastBg.width = Math.max(180, this.toastText.width + 32);
     this.toastContainer.setAlpha(1);
-    this.toastTimer = this.time.delayedCall(1000, () => {
+    const delayMs = message.length > 16 ? 2000 : 1000;
+    this.toastTimer = this.time.delayedCall(delayMs, () => {
       if (!this.toastContainer || !this.toastContainer.scene) return;
       this.tweens.add({
         targets: this.toastContainer,
@@ -467,7 +481,30 @@ export default class HudScene extends Phaser.Scene {
     }
   }
 
+  _applyRewind(payload) {
+    this.isRewindingHud = Boolean(payload && payload.active);
+    if (!payload || !payload.active) return;
+
+    const maxTicks = Math.max(1, payload.maxLoopTicks || 1);
+    const ratio = Math.min(1, Math.max(0, payload.tick / maxTicks));
+    const px = Math.round(TIMELINE_W * ratio);
+    this.playheadFill.width = px;
+    this.playheadBar.x = TIMELINE_X + px;
+
+    const elapsedSec = (payload.tick / TICK_RATE).toFixed(1);
+    const totalSec = (maxTicks / TICK_RATE).toFixed(1);
+    this.timeText.setText(`${elapsedSec}s/${totalSec}s`);
+    this.readyText.setVisible(false);
+
+    const pulseIdx = Math.max(0, Math.min(this.pipCircles.length - 1, (payload.chapterNumber || 1) - 1));
+    const s = 1 + 0.32 * Math.abs(Math.sin(payload.progress * Math.PI * 3));
+    if (this.pipCircles[pulseIdx]) {
+      this.pipCircles[pulseIdx].setScale(s);
+    }
+  }
+
   _applySnapshot(s) {
+    this.isRewindingHud = false;
     this.chapterLabel.setText(`CHAPTER ${toRoman(s.chapterNumber)} / PAR ${this.parsedLevel.par}`);
 
     for (let i = 0; i < this.pipCircles.length; i++) {
@@ -515,6 +552,14 @@ export default class HudScene extends Phaser.Scene {
       const canCommit = !s.atChapterCap && s.tickCount >= 15;
       this.touchCommitBtn.box.setAlpha(canCommit ? 1 : 0.35);
       this.touchCommitBtn.txt.setAlpha(canCommit ? 1 : 0.35);
+    }
+
+    const activeLayers = s.echoes ? s.echoes.length : 0;
+    if (this.musicIndicatorText) {
+      const musicActive = Boolean(s.musicOn);
+      this.musicIndicatorText.setText(`♪ ${activeLayers}`);
+      this.musicIndicatorText.setColor(musicActive ? PALETTE.cyan : '#556091');
+      this.musicIndicatorText.setAlpha(musicActive ? 1 : 0.55);
     }
 
     if (s.isReady) {
@@ -576,6 +621,7 @@ export default class HudScene extends Phaser.Scene {
     }
     if (this.emitter) {
       this.emitter.off('hud:update', this._onHudUpdate);
+      this.emitter.off('hud:rewind', this._onHudRewind);
       this.emitter.off('hud:toggleHint', this._onToggleHint);
       this.emitter.off('hud:intro', this._onShowIntro);
       this.emitter.off('hud:toast', this._onToast);

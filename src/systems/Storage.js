@@ -5,17 +5,20 @@ const DEFAULT_SAVE = {
   stars: {},
   bestChapters: {},
   muted: false,
-  reduceEffects: false
+  reduceEffects: false,
+  musicOn: true,
+  sfxOn: true,
+  tips: {}
 };
 
 export function loadSaveData() {
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
-      return { ...DEFAULT_SAVE, stars: {}, bestChapters: {} };
+      return { ...DEFAULT_SAVE, stars: {}, bestChapters: {}, tips: {} };
     }
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      return { ...DEFAULT_SAVE, stars: {}, bestChapters: {} };
+      return { ...DEFAULT_SAVE, stars: {}, bestChapters: {}, tips: {} };
     }
     const parsed = JSON.parse(raw);
     const stars = parsed.stars && typeof parsed.stars === 'object' ? { ...parsed.stars } : {};
@@ -32,10 +35,13 @@ export function loadSaveData() {
           ? { ...parsed.bestChapters }
           : {},
       muted: Boolean(parsed.muted),
-      reduceEffects: Boolean(parsed.reduceEffects)
+      reduceEffects: Boolean(parsed.reduceEffects),
+      musicOn: parsed.musicOn !== undefined ? Boolean(parsed.musicOn) : true,
+      sfxOn: parsed.sfxOn !== undefined ? Boolean(parsed.sfxOn) : true,
+      tips: parsed.tips && typeof parsed.tips === 'object' ? { ...parsed.tips } : {}
     };
   } catch {
-    return { ...DEFAULT_SAVE, stars: {}, bestChapters: {} };
+    return { ...DEFAULT_SAVE, stars: {}, bestChapters: {}, tips: {} };
   }
 }
 
@@ -78,6 +84,27 @@ export function setMutedPreference(muted) {
 export function setReduceEffectsPreference(reduceEffects) {
   const data = loadSaveData();
   data.reduceEffects = Boolean(reduceEffects);
+  saveSaveData(data);
+  return data;
+}
+
+export function setMusicEnabledPreference(musicOn) {
+  const data = loadSaveData();
+  data.musicOn = Boolean(musicOn);
+  saveSaveData(data);
+  return data;
+}
+
+export function setSfxEnabledPreference(sfxOn) {
+  const data = loadSaveData();
+  data.sfxOn = Boolean(sfxOn);
+  saveSaveData(data);
+  return data;
+}
+
+export function markTipShown(tipKey) {
+  const data = loadSaveData();
+  data.tips = { ...(data.tips || {}), [tipKey]: true };
   saveSaveData(data);
   return data;
 }
