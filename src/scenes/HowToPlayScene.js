@@ -140,30 +140,34 @@ export default class HowToPlayScene extends Phaser.Scene {
       'A / D or LEFT / RIGHT : Move',
       'SPACE / W / UP        : Jump (hold for higher)',
       'ENTER                 : Commit Chapter -> Echo',
-      'R                     : Retry Current Chapter'
-    ].join('\n\n');
+      'R                     : Retry Current Chapter',
+      'SHIFT + R             : Restart Full Level'
+    ].join('\n');
 
     const rightControls = [
       'Z       : Undo Last Echo',
-      'SHIFT+R : Restart Full Level',
-      'H       : Toggle Level Hint',
-      'ESC / P : Pause     M : Mute'
-    ].join('\n\n');
+      'H / ?   : Toggle Level Hint',
+      'ESC / P : Pause Menu',
+      'M / N   : Mute All / Music Only',
+      'TOUCH   : < > Move, UP Jump, ECHO Commit'
+    ].join('\n');
 
     this.add
-      .text(110, 444, leftControls, {
+      .text(104, 434, leftControls, {
         fontFamily: FONT_FAMILY,
-        fontSize: '11px',
-        color: PALETTE.white
+        fontSize: '10px',
+        color: PALETTE.white,
+        lineSpacing: 14
       })
       .setOrigin(0, 0)
       .setDepth(12);
 
     this.add
-      .text(700, 444, rightControls, {
+      .text(684, 434, rightControls, {
         fontFamily: FONT_FAMILY,
-        fontSize: '11px',
-        color: PALETTE.white
+        fontSize: '10px',
+        color: PALETTE.white,
+        lineSpacing: 14
       })
       .setOrigin(0, 0)
       .setDepth(12);

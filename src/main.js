@@ -21,8 +21,12 @@ const config = {
   pixelArt: true,
   roundPixels: true,
   antialias: false,
+  disableContextMenu: true,
   input: {
-    activePointers: 4
+    activePointers: 6,
+    touch: {
+      capture: true
+    }
   },
   scale: {
     mode: Phaser.Scale.FIT,
@@ -46,13 +50,24 @@ const config = {
 const game = new Phaser.Game(config);
 
 if (typeof window !== 'undefined') {
+  let settleTimer = null;
   const refreshScale = () => {
     if (game && game.scale) {
       game.scale.refresh();
     }
+    if (settleTimer) clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => {
+      if (game && game.scale) {
+        game.scale.refresh();
+      }
+    }, 150);
   };
   window.addEventListener('resize', refreshScale);
   window.addEventListener('orientationchange', refreshScale);
+  document.addEventListener('fullscreenchange', refreshScale);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', refreshScale);
+  }
 }
 
 export default game;

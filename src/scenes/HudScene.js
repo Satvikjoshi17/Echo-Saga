@@ -217,6 +217,13 @@ export default class HudScene extends Phaser.Scene {
 
     this._onHudUpdate = (snapshot) => this._applySnapshot(snapshot);
     this._onHudRewind = (payload) => this._applyRewind(payload);
+    this._onInputMode = (mode) => {
+      if (mode === 'keyboard' && !this._isPrimaryCoarseTouch()) {
+        this._setTouchVisible(false);
+      } else if (mode === 'touch') {
+        this._setTouchVisible(true);
+      }
+    };
     this._onToggleHint = () => {
       this.hintToggled = !this.hintToggled;
     };
@@ -226,6 +233,7 @@ export default class HudScene extends Phaser.Scene {
     if (this.emitter) {
       this.emitter.on('hud:update', this._onHudUpdate);
       this.emitter.on('hud:rewind', this._onHudRewind);
+      this.emitter.on('hud:inputMode', this._onInputMode);
       this.emitter.on('hud:toggleHint', this._onToggleHint);
       this.emitter.on('hud:intro', this._onShowIntro);
       this.emitter.on('hud:toast', this._onToast);
@@ -249,59 +257,103 @@ export default class HudScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
   }
 
-  _isTouchDevice() {
-    if (this.sys.game.device.input.touch) return true;
-    if (typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0)) {
-      return true;
+  _isPrimaryCoarseTouch() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+        if (window.matchMedia('(pointer: coarse)').matches) return true;
+        if (window.matchMedia('(pointer: fine)').matches) return false;
+      }
+    } catch {
+      // Ignore matchMedia issues.
     }
-    return false;
+    if (this.sys.game.device.input.touch) return true;
+    return typeof window !== 'undefined' && 'ontouchstart' in window;
+  }
+
+  _setTouchVisible(visible) {
+    const next = Boolean(visible);
+    if (this.touchVisible === next) return;
+    this.touchVisible = next;
+    for (let i = 0; i < this.touchContainers.length; i++) {
+      this.touchContainers[i].setVisible(next);
+    }
+    if (!next) {
+      this._clearHoldPointers();
+    }
+  }
+
+  _clearHoldPointers() {
+    if (this._activeHoldPointers) {
+      this._activeHoldPointers.clear();
+    }
+    if (this.inputController) {
+      this.inputController.releaseAllTouch();
+    }
+    this._refreshHoldVisuals();
+  }
+
+  _refreshHoldVisuals() {
+    if (!this.holdButtons) return;
+    for (let i = 0; i < this.holdButtons.length; i++) {
+      const btn = this.holdButtons[i];
+      let pressed = false;
+      for (const act of this._activeHoldPointers.values()) {
+        if (act === btn.action) {
+          pressed = true;
+          break;
+        }
+      }
+      btn.box.setFillStyle(
+        hexToInt(pressed ? btn.accentHex : PALETTE.bgDeep),
+        pressed ? 0.34 : 0.36
+      );
+      btn.box.setStrokeStyle(3, hexToInt(btn.accentHex), pressed ? 1 : 0.78);
+    }
+  }
+
+  _hitHoldAction(x, y, slop = 20) {
+    if (!this.holdButtons) return null;
+    for (let i = 0; i < this.holdButtons.length; i++) {
+      const b = this.holdButtons[i];
+      if (Math.abs(x - b.x) <= b.half + slop && Math.abs(y - b.y) <= b.half + slop) {
+        return b.action;
+      }
+    }
+    return null;
   }
 
   _createTouchControls() {
-    const showTouch = this._isTouchDevice();
+    const showTouch = this._isPrimaryCoarseTouch();
+    this.touchVisible = showTouch;
+    this.holdButtons = [];
+    this._activeHoldPointers = new Map();
 
     const makeHoldBtn = (x, y, size, label, action, accentHex) => {
       const box = this.add
-        .rectangle(x, y, size, size, hexToInt(PALETTE.bgDeep), 0.52)
-        .setStrokeStyle(3, hexToInt(accentHex), 0.8)
-        .setDepth(200)
-        .setInteractive();
+        .rectangle(x, y, size, size, hexToInt(PALETTE.bgDeep), 0.36)
+        .setStrokeStyle(3, hexToInt(accentHex), 0.78)
+        .setDepth(200);
       const txt = this.add
         .text(x, y, label, {
           fontFamily: FONT_FAMILY,
-          fontSize: '18px',
+          fontSize: '20px',
           color: accentHex
         })
         .setOrigin(0.5)
-        .setAlpha(0.85)
+        .setAlpha(0.9)
         .setDepth(201);
-
-      box.on('pointerdown', (pointer) => {
-        audioSynth.resume();
-        if (this.inputController) {
-          this.inputController.setTouchPointer(pointer.id, action);
-        }
-        box.setFillStyle(hexToInt(accentHex), 0.32);
-      });
-      const release = (pointer) => {
-        if (this.inputController) {
-          this.inputController.releaseTouchPointer(pointer.id);
-        }
-        box.setFillStyle(hexToInt(PALETTE.bgDeep), 0.52);
-      };
-      box.on('pointerup', release);
-      box.on('pointerout', release);
-      box.on('pointercancel', release);
 
       box.setVisible(showTouch);
       txt.setVisible(showTouch);
       this.touchContainers.push(box, txt);
-      return { box, txt };
+      const spec = { box, txt, action, accentHex, x, y, half: size / 2 };
+      this.holdButtons.push(spec);
+      return spec;
     };
 
-    const makeTapBtn = (x, y, w, h, label, action, accentHex, fontSize = '12px', alwaysShow = false) => {
+    const makeTapBtn = (x, y, w, h, label, onTap, accentHex, fontSize = '12px', alwaysShow = false) => {
       const box = this.add
-        .rectangle(x, y, w, h, hexToInt(PALETTE.bgDeep), 0.62)
+        .rectangle(x, y, w, h, hexToInt(PALETTE.bgDeep), 0.56)
         .setStrokeStyle(2, hexToInt(accentHex), 0.85)
         .setDepth(200)
         .setInteractive({ useHandCursor: true });
@@ -314,15 +366,16 @@ export default class HudScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setDepth(201);
 
-      box.on('pointerdown', () => {
+      box.on('pointerdown', (pointer) => {
         audioSynth.resume();
-        audioSynth.play('ui_click');
-        if (this.inputController) {
-          this.inputController.triggerAction(action);
+        if (pointer.wasTouch && !this.touchVisible) {
+          this._setTouchVisible(true);
         }
-        box.setFillStyle(hexToInt(accentHex), 0.35);
+        audioSynth.play('ui_click');
+        onTap(pointer);
+        box.setFillStyle(hexToInt(accentHex), 0.34);
       });
-      const unhighlight = () => box.setFillStyle(hexToInt(PALETTE.bgDeep), 0.62);
+      const unhighlight = () => box.setFillStyle(hexToInt(PALETTE.bgDeep), 0.56);
       box.on('pointerup', unhighlight);
       box.on('pointerout', unhighlight);
       box.on('pointercancel', unhighlight);
@@ -336,28 +389,153 @@ export default class HudScene extends Phaser.Scene {
       return { box, txt };
     };
 
-    // Large thumb buttons (>= 96px on 1280x720)
-    makeHoldBtn(84, 592, 104, '<', 'left', PALETTE.cyan);
-    makeHoldBtn(208, 592, 104, '>', 'right', PALETTE.cyan);
-    this.touchCommitBtn = makeTapBtn(1068, 592, 104, 104, 'ECHO', 'commit', PALETTE.orange, '13px', false);
-    makeHoldBtn(1196, 592, 104, 'UP', 'jump', PALETTE.cyan);
+    // Large thumb buttons (>= 108px on 1280x720) with seamless sliding between < and >
+    makeHoldBtn(84, 590, 108, '<', 'left', PALETTE.cyan);
+    makeHoldBtn(208, 590, 108, '>', 'right', PALETTE.cyan);
+    this.touchCommitBtn = makeTapBtn(
+      1064,
+      590,
+      108,
+      108,
+      'ECHO',
+      () => this.inputController && this.inputController.triggerAction('commit'),
+      PALETTE.orange,
+      '13px',
+      false
+    );
+    makeHoldBtn(1196, 590, 108, 'UP', 'jump', PALETTE.cyan);
 
-    // Top-right small icon buttons for retry, undo and pause
-    makeTapBtn(1110, 64, 54, 34, 'R', 'retry', PALETTE.white, '11px', false);
-    makeTapBtn(1172, 64, 54, 34, 'Z', 'undo', PALETTE.white, '11px', false);
-    makeTapBtn(1234, 64, 54, 34, 'II', 'pause', PALETTE.cyan, '11px', true);
+    // Top-right quick utility buttons (Fullscreen shown only on supported platforms)
+    const hasFs = Boolean(this.scale && this.scale.fullscreen && this.scale.fullscreen.available);
+    const pauseX = 1236;
+    const stepX = 56;
+    makeTapBtn(
+      pauseX,
+      64,
+      48,
+      34,
+      'II',
+      () => this.inputController && this.inputController.triggerAction('pause'),
+      PALETTE.cyan,
+      '11px',
+      true
+    );
 
-    // Also reveal touch buttons automatically if user taps screen on hybrid touch devices
-    this._onFirstTouchPointer = (pointer) => {
+    let nextSlotX = pauseX - stepX;
+    if (hasFs) {
+      this.fsButton = makeTapBtn(
+        nextSlotX,
+        64,
+        48,
+        34,
+        'FS',
+        () => {
+          if (this.scale.isFullscreen) {
+            this.scale.stopFullscreen();
+          } else {
+            this.scale.startFullscreen();
+          }
+        },
+        PALETTE.white,
+        '10px',
+        true
+      );
+      nextSlotX -= stepX;
+    } else {
+      this.fsButton = null;
+    }
+
+    makeTapBtn(
+      nextSlotX,
+      64,
+      48,
+      34,
+      'Z',
+      () => this.inputController && this.inputController.triggerAction('undo'),
+      PALETTE.white,
+      '11px',
+      false
+    );
+    makeTapBtn(
+      nextSlotX - stepX,
+      64,
+      48,
+      34,
+      'R',
+      () => this.inputController && this.inputController.triggerAction('retry'),
+      PALETTE.white,
+      '11px',
+      false
+    );
+    makeTapBtn(
+      nextSlotX - stepX * 2,
+      64,
+      48,
+      34,
+      '?',
+      () => {
+        this.hintToggled = !this.hintToggled;
+      },
+      PALETTE.orange,
+      '11px',
+      false
+    );
+
+    // Unified multi-touch & slide handler so sliding thumb across < and > stays smooth
+    this._onTouchDown = (pointer) => {
       if (pointer.wasTouch && !this.touchVisible) {
-        this.touchVisible = true;
-        for (const obj of this.touchContainers) {
-          obj.setVisible(true);
+        this._setTouchVisible(true);
+      }
+      if (!this.touchVisible && !pointer.wasTouch) return;
+      const act = this._hitHoldAction(pointer.x, pointer.y, 18);
+      if (act) {
+        audioSynth.resume();
+        this._activeHoldPointers.set(pointer.id, act);
+        if (this.inputController) {
+          this.inputController.setTouchPointer(pointer.id, act);
         }
+        this._refreshHoldVisuals();
       }
     };
-    this.touchVisible = showTouch;
-    this.input.on('pointerdown', this._onFirstTouchPointer);
+
+    this._onTouchMove = (pointer) => {
+      if (!this._activeHoldPointers.has(pointer.id)) return;
+      const act = this._hitHoldAction(pointer.x, pointer.y, 26);
+      if (act) {
+        if (this._activeHoldPointers.get(pointer.id) !== act) {
+          this._activeHoldPointers.set(pointer.id, act);
+          if (this.inputController) {
+            this.inputController.setTouchPointer(pointer.id, act);
+          }
+          this._refreshHoldVisuals();
+        }
+      } else {
+        this._activeHoldPointers.delete(pointer.id);
+        if (this.inputController) {
+          this.inputController.releaseTouchPointer(pointer.id);
+        }
+        this._refreshHoldVisuals();
+      }
+    };
+
+    this._onTouchUp = (pointer) => {
+      if (!this._activeHoldPointers.has(pointer.id)) return;
+      this._activeHoldPointers.delete(pointer.id);
+      if (this.inputController) {
+        this.inputController.releaseTouchPointer(pointer.id);
+      }
+      this._refreshHoldVisuals();
+    };
+
+    this._onHudPause = () => this._clearHoldPointers();
+
+    this.input.on('pointerdown', this._onTouchDown);
+    this.input.on('pointermove', this._onTouchMove);
+    this.input.on('pointerup', this._onTouchUp);
+    this.input.on('pointerupoutside', this._onTouchUp);
+    this.input.on('pointercancel', this._onTouchUp);
+    this.input.on('gameout', this._onHudPause);
+    this.events.on(Phaser.Scenes.Events.PAUSE, this._onHudPause);
   }
 
   _showToast(message) {
@@ -539,8 +717,17 @@ export default class HudScene extends Phaser.Scene {
     this.timeText.setText(`${elapsedSec}s/${totalSec}s`);
 
     if (s.atChapterCap) {
-      this.controlsText.setText('No more echoes - press Z to undo or R to retry');
+      this.controlsText.setText(
+        this.touchVisible
+          ? 'No more echoes - tap Z to undo or R to retry'
+          : 'No more echoes - press Z to undo or R to retry'
+      );
       this.controlsText.setColor(PALETTE.danger);
+    } else if (this.touchVisible) {
+      this.controlsText.setText(
+        'HOLD < > MOVE   |   HOLD UP JUMP   |   TAP ECHO COMMIT   |   TOP-RIGHT: ? / R / Z / II'
+      );
+      this.controlsText.setColor(PALETTE.white);
     } else {
       this.controlsText.setText(
         'A/D MOVE  |  SPACE JUMP  |  ENTER COMMIT  |  R RETRY  |  Z UNDO  |  SHIFT+R RESET  |  H HINT  |  ESC PAUSE'
@@ -552,6 +739,12 @@ export default class HudScene extends Phaser.Scene {
       const canCommit = !s.atChapterCap && s.tickCount >= 15;
       this.touchCommitBtn.box.setAlpha(canCommit ? 1 : 0.35);
       this.touchCommitBtn.txt.setAlpha(canCommit ? 1 : 0.35);
+    }
+
+    if (this.fsButton && this.scale) {
+      const isFs = Boolean(this.scale.isFullscreen);
+      this.fsButton.txt.setText(isFs ? 'WIN' : 'FS');
+      this.fsButton.txt.setColor(isFs ? PALETTE.orange : PALETTE.white);
     }
 
     const activeLayers = s.echoes ? s.echoes.length : 0;
@@ -574,13 +767,20 @@ export default class HudScene extends Phaser.Scene {
       prompt = this.parsedLevel.hint;
     } else if (this.parsedLevel.id === 1 && !s.isWon) {
       if (s.chapterNumber === 1) {
-        prompt = s.platePressed[0] === 1 ? 'Press ENTER to commit' : 'Step on the plate';
+        prompt =
+          s.platePressed[0] === 1
+            ? this.touchVisible
+              ? 'Tap ECHO to commit'
+              : 'Press ENTER to commit'
+            : 'Step on the plate';
       } else {
         prompt = 'Your echo repeats your run - reach the exit';
       }
     } else if (this.parsedLevel.id === 7 && !s.isWon) {
       if (s.chapterNumber === 1) {
-        prompt = 'Jump over spikes + press ENTER mid-air';
+        prompt = this.touchVisible
+          ? 'Jump over spikes + tap ECHO mid-air'
+          : 'Jump over spikes + press ENTER mid-air';
       } else {
         prompt = 'Leap off your frozen Hard-Light Echo!';
       }
@@ -607,10 +807,17 @@ export default class HudScene extends Phaser.Scene {
   }
 
   cleanup() {
-    if (this._onFirstTouchPointer) {
-      this.input.off('pointerdown', this._onFirstTouchPointer);
-      this._onFirstTouchPointer = null;
+    if (this._onTouchDown) {
+      this.input.off('pointerdown', this._onTouchDown);
+      this.input.off('pointermove', this._onTouchMove);
+      this.input.off('pointerup', this._onTouchUp);
+      this.input.off('pointerupoutside', this._onTouchUp);
+      this.input.off('pointercancel', this._onTouchUp);
+      this.input.off('gameout', this._onHudPause);
+      this.events.off(Phaser.Scenes.Events.PAUSE, this._onHudPause);
+      this._onTouchDown = null;
     }
+    this._clearHoldPointers();
     if (this.toastTimer) {
       this.toastTimer.remove(false);
       this.toastTimer = null;
@@ -622,6 +829,7 @@ export default class HudScene extends Phaser.Scene {
     if (this.emitter) {
       this.emitter.off('hud:update', this._onHudUpdate);
       this.emitter.off('hud:rewind', this._onHudRewind);
+      this.emitter.off('hud:inputMode', this._onInputMode);
       this.emitter.off('hud:toggleHint', this._onToggleHint);
       this.emitter.off('hud:intro', this._onShowIntro);
       this.emitter.off('hud:toast', this._onToast);

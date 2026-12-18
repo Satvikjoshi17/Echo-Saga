@@ -71,6 +71,8 @@ export default class GameScene extends Phaser.Scene {
     this.accumulator = 0;
     this.transitioning = false;
     this.rewinding = false;
+    this._rewindTapSkip = false;
+    this._lastEmittedInputMode = null;
     this._audioStartedThisChapter = false;
     this.prevAnimState = ANIM_STATES.IDLE;
     this._landedOnEchoVisual = false;
@@ -115,7 +117,13 @@ export default class GameScene extends Phaser.Scene {
         this._startChapterAudio();
       }
     };
+    this._onPointerTapRewind = () => {
+      if (this.rewinding) {
+        this._rewindTapSkip = true;
+      }
+    };
     this.input.on('pointerdown', this._onAnyGesture);
+    this.input.on('pointerdown', this._onPointerTapRewind);
     if (this.input.keyboard) {
       this.input.keyboard.on('keydown', this._onAnyGesture);
     }
@@ -359,14 +367,21 @@ export default class GameScene extends Phaser.Scene {
     const mgr = this.chapterManager;
     const sim = mgr.simulation;
 
+    if (this.inputController.lastInputMode && this.inputController.lastInputMode !== this._lastEmittedInputMode) {
+      this._lastEmittedInputMode = this.inputController.lastInputMode;
+      this.hudEmitter.emit('hud:inputMode', this._lastEmittedInputMode);
+    }
+
     if (this.rewinding) {
       const skipInput = this.inputController.consumeTickInput();
       const skipped =
+        this._rewindTapSkip ||
         skipInput.pressed.jump ||
         skipInput.pressed.commit ||
         skipInput.held.left ||
         skipInput.held.right ||
         skipInput.held.jump;
+      this._rewindTapSkip = false;
       const stepDt = skipped ? this.rewindFx.duration + 1 : clampedDelta / 1000;
       const rw = this.rewindFx.update(
         stepDt,
@@ -385,6 +400,7 @@ export default class GameScene extends Phaser.Scene {
 
       if (rw.done) {
         this.rewinding = false;
+        this._rewindTapSkip = false;
         this.rewindFx.stop();
         this.accumulator = 0;
         this.inputController.clearEdges();
@@ -508,6 +524,7 @@ export default class GameScene extends Phaser.Scene {
 
         this._audioStartedThisChapter = false;
         this.rewinding = true;
+        this._rewindTapSkip = false;
         this.actorSprites.setHeroVisible(false);
         this.rewindFx.start({
           earlierEchoes,
@@ -526,6 +543,7 @@ export default class GameScene extends Phaser.Scene {
           const echoColor = ECHO_COLORS[mgr.echoes.length % ECHO_COLORS.length];
           audioSynth.playRewind(0.25);
           this.rewinding = true;
+          this._rewindTapSkip = false;
           this.actorSprites.setHeroVisible(false);
           this.rewindFx.start({
             earlierEchoes: mgr.echoes,
@@ -578,6 +596,10 @@ export default class GameScene extends Phaser.Scene {
       this._onDocumentVisibility = null;
     }
     this.input.off('pointerdown', this._onAnyGesture);
+    if (this._onPointerTapRewind) {
+      this.input.off('pointerdown', this._onPointerTapRewind);
+      this._onPointerTapRewind = null;
+    }
     if (this.input.keyboard && this._onAnyGesture) {
       this.input.keyboard.off('keydown', this._onAnyGesture);
     }

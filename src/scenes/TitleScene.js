@@ -134,16 +134,43 @@ export default class TitleScene extends Phaser.Scene {
     });
 
     this.add
-      .rectangle(cx, CANVAS_HEIGHT - 36, 760, 26, hexToInt(PALETTE.bgDeep), 0.85)
+      .rectangle(cx, CANVAS_HEIGHT - 36, 860, 26, hexToInt(PALETTE.bgDeep), 0.85)
       .setDepth(19);
     this.add
-      .text(cx, CANVAS_HEIGHT - 36, 'ARROWS / W S: SELECT   ENTER / SPACE: CONFIRM   M: MUTE', {
+      .text(cx, CANVAS_HEIGHT - 36, 'ARROWS / W S: SELECT   ENTER / TAP: CONFIRM   M: MUTE   N: MUSIC', {
         fontFamily: FONT_FAMILY,
-        fontSize: '10px',
+        fontSize: '9px',
         color: PALETTE.cyan
       })
       .setOrigin(0.5)
       .setDepth(20);
+
+    if (this.scale && this.scale.fullscreen && this.scale.fullscreen.available) {
+      const fsBox = this.add
+        .rectangle(CANVAS_WIDTH - 70, 56, 76, 30, hexToInt(PALETTE.bgMid), 0.92)
+        .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.75)
+        .setDepth(22)
+        .setInteractive({ useHandCursor: true });
+      const fsTxt = this.add
+        .text(CANVAS_WIDTH - 70, 56, this.scale.isFullscreen ? 'WIN' : 'FS', {
+          fontFamily: FONT_FAMILY,
+          fontSize: '10px',
+          color: PALETTE.cyan
+        })
+        .setOrigin(0.5)
+        .setDepth(23);
+      fsBox.on('pointerdown', () => {
+        audioSynth.resume();
+        this._maybeStartAmbient();
+        audioSynth.play('ui_click');
+        if (this.scale.isFullscreen) {
+          this.scale.stopFullscreen();
+        } else {
+          this.scale.startFullscreen();
+        }
+        fsTxt.setText(this.scale.isFullscreen ? 'WIN' : 'FS');
+      });
+    }
 
     this._refreshSelection();
 

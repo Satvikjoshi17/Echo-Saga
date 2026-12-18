@@ -27,6 +27,7 @@ export class InputController {
 
     this._touchHeld = { left: false, right: false, jump: false };
     this._touchPointers = new Map();
+    this.lastInputMode = null;
 
     if (this.kb) {
       this.kb.addCapture([
@@ -62,9 +63,14 @@ export class InputController {
         const KC = Phaser.Input.Keyboard.KeyCodes;
         if (code === KC.SPACE || code === KC.UP || code === KC.W) {
           this._pending.jump = true;
+          this.lastInputMode = 'keyboard';
         } else if (code === KC.ENTER) {
           this._pending.commit = true;
+          this.lastInputMode = 'keyboard';
+        } else if (code === KC.LEFT || code === KC.RIGHT || code === KC.A || code === KC.D) {
+          this.lastInputMode = 'keyboard';
         } else if (code === KC.R) {
+          this.lastInputMode = 'keyboard';
           if (event.shiftKey) {
             this._pending.restartAll = true;
           } else {
@@ -72,6 +78,7 @@ export class InputController {
           }
         } else if (code === KC.Z) {
           this._pending.undo = true;
+          this.lastInputMode = 'keyboard';
         } else if (code === KC.ESC || code === KC.P) {
           this._pending.pause = true;
         } else if (code === KC.M) {
@@ -109,6 +116,8 @@ export class InputController {
 
   setTouchPointer(pointerId, action) {
     if (action === 'left' || action === 'right' || action === 'jump') {
+      this.lastInputMode = 'touch';
+      if (this._touchPointers.get(pointerId) === action) return;
       this._touchPointers.set(pointerId, action);
       this._recomputeTouchHeld();
     }
@@ -137,6 +146,7 @@ export class InputController {
 
   triggerAction(action) {
     if (action in this._pending) {
+      this.lastInputMode = 'touch';
       this._pending[action] = true;
     }
   }
