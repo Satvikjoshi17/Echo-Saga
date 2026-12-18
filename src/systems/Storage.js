@@ -6,6 +6,7 @@ const DEFAULT_SAVE = {
   bestChapters: {},
   muted: false,
   reduceEffects: false,
+  highContrast: false,
   musicOn: true,
   sfxOn: true,
   coldOpenDone: false,
@@ -37,6 +38,7 @@ export function loadSaveData() {
           : {},
       muted: Boolean(parsed.muted),
       reduceEffects: Boolean(parsed.reduceEffects),
+      highContrast: Boolean(parsed.highContrast),
       musicOn: parsed.musicOn !== undefined ? Boolean(parsed.musicOn) : true,
       sfxOn: parsed.sfxOn !== undefined ? Boolean(parsed.sfxOn) : true,
       coldOpenDone: Boolean(parsed.coldOpenDone),
@@ -86,6 +88,13 @@ export function setMutedPreference(muted) {
 export function setReduceEffectsPreference(reduceEffects) {
   const data = loadSaveData();
   data.reduceEffects = Boolean(reduceEffects);
+  saveSaveData(data);
+  return data;
+}
+
+export function setHighContrastPreference(highContrast) {
+  const data = loadSaveData();
+  data.highContrast = Boolean(highContrast);
   saveSaveData(data);
   return data;
 }

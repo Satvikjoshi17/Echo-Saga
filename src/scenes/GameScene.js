@@ -18,6 +18,8 @@ import { rewindDurationSeconds } from '../core/RewindMath.js';
 import { LevelRenderer } from '../render/LevelRenderer.js';
 import { ActorSprites } from '../render/ActorSprites.js';
 import { Effects, ParallaxBackground } from '../render/Effects.js';
+import { Lighting } from '../render/Lighting.js';
+import { Backdrop } from '../render/Backdrop.js';
 import { RewindFx } from '../render/RewindFx.js';
 import { CameraDirector } from '../render/CameraDirector.js';
 import { KeyGlyph } from '../render/KeyGlyph.js';
@@ -27,6 +29,7 @@ import { musicEngine } from '../systems/MusicEngine.js';
 import { echoAudio } from '../systems/EchoAudio.js';
 import { Diagnostics } from '../systems/Diagnostics.js';
 import { ColdOpenDirector } from '../systems/ColdOpenDirector.js';
+import { QualityGovernor, detectInitialTier } from '../systems/QualityGovernor.js';
 import {
   loadSaveData,
   recordLevelClear,
@@ -62,10 +65,29 @@ export default class GameScene extends Phaser.Scene {
       this.chapterManager.readyTimer = Math.min(this.chapterManager.readyTimer, 6);
     }
 
-    this.parallax = new ParallaxBackground(this);
+    const isMobile =
+      typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '');
+    const hw = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 8 : 8;
+    const qualityOverride = FEATURES.quality !== undefined && FEATURES.quality !== null ? Number(FEATURES.quality) : null;
+    const initialTier = detectInitialTier({
+      isMobile,
+      hardwareConcurrency: hw,
+      qualityOverride: Number.isFinite(qualityOverride) ? qualityOverride : null
+    });
+    this.qualityGovernor = new QualityGovernor(initialTier, Number.isFinite(qualityOverride));
+
+    this.parallax = FEATURES.backdrops
+      ? new Backdrop(this, this.parsedLevel.act || 1, { tier: this.qualityGovernor.tier })
+      : new ParallaxBackground(this);
     this.levelRenderer = new LevelRenderer(this, this.parsedLevel);
     this.actorSprites = new ActorSprites(this);
     this.effects = new Effects(this);
+    this.lighting = new Lighting(this, this.parsedLevel, {
+      tier: this.qualityGovernor.tier,
+      enabled: FEATURES.lighting,
+      highContrast: Boolean(save.highContrast)
+    });
+    this._syncPostFX(Boolean(save.highContrast || save.reduceEffects));
     this.rewindFx = new RewindFx(this, this.parsedLevel);
     this.cameraDirector = new CameraDirector(this);
     this.keyGlyph = new KeyGlyph(this);
@@ -273,11 +295,34 @@ export default class GameScene extends Phaser.Scene {
         if (this.effects) this.effects.setReduceEffects(val);
         if (this.parallax) this.parallax.setReduceEffects(val);
         if (this.rewindFx) this.rewindFx.setReduceEffects(val);
+        this._syncPostFX(Boolean(val || loadSaveData().highContrast));
+      },
+      onHighContrast: (val) => {
+        if (this.lighting) this.lighting.setHighContrast(val);
+        this._syncPostFX(Boolean(val || loadSaveData().reduceEffects));
       },
       onAudioPrefsChanged: () => {
         this._syncVisuals(0);
       }
     });
+  }
+
+  _syncPostFX(disableFx) {
+    const cam = this.cameras?.main;
+    if (!cam || !cam.postFX) return;
+    try {
+      cam.postFX.clear();
+      if (
+        !disableFx &&
+        this.game?.renderer?.type === Phaser.WEBGL &&
+        this.qualityGovernor?.tier === 2
+      ) {
+        cam.postFX.addBloom(0xffffff, 0.5, 0.5, 0.45, 1.0, 2);
+        cam.postFX.addVignette(0.5, 0.5, 0.92, 0.14);
+      }
+    } catch {
+      // PostFX unavailable on Canvas or unsupported WebGL contexts
+    }
   }
 
   _emitChapterStartEffects(playSound = true) {
@@ -313,6 +358,9 @@ export default class GameScene extends Phaser.Scene {
     this._echoSyncOpts.dtSec = dtSec;
     this.actorSprites.syncEchoes(mgr.echoes, sim.tickCount, true, this._echoSyncOpts);
     this._landedOnEchoVisual = false;
+    if (this.lighting) {
+      this.lighting.update(dtSec, mgr, !mgr.isDying && !mgr.isWon && !this.rewinding);
+    }
 
     if (this.coldOpen.isZoomedPhase() && !this.effects.reduceEffects) {
       this.cameraDirector.followTarget(
@@ -693,11 +741,21 @@ export default class GameScene extends Phaser.Scene {
       steps++;
     }
 
+    if (this.qualityGovernor && this.qualityGovernor.recordFrame(delta)) {
+      const newTier = this.qualityGovernor.tier;
+      if (this.lighting) this.lighting.setTier(newTier);
+      if (this.parallax && typeof this.parallax.setTier === 'function') {
+        this.parallax.setTier(newTier);
+      }
+      const save = loadSaveData();
+      this._syncPostFX(Boolean(save.highContrast || save.reduceEffects));
+    }
+
     if (!this.rewinding) {
       this._syncVisuals(clampedDelta / 1000);
     }
     if (this.diagnostics) {
-      this.diagnostics.update(mgr);
+      this.diagnostics.update(mgr, this.qualityGovernor ? this.qualityGovernor.tier : 2);
     }
   }
 
@@ -746,6 +804,10 @@ export default class GameScene extends Phaser.Scene {
     if (this.rewindFx) {
       this.rewindFx.destroy();
       this.rewindFx = null;
+    }
+    if (this.lighting) {
+      this.lighting.destroy();
+      this.lighting = null;
     }
     if (this.effects) {
       this.effects.destroy();

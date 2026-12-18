@@ -6,6 +6,7 @@ import {
   loadSaveData,
   setMutedPreference,
   setReduceEffectsPreference,
+  setHighContrastPreference,
   setMusicEnabledPreference,
   setSfxEnabledPreference
 } from '../systems/Storage.js';
@@ -24,6 +25,8 @@ export default class PauseScene extends Phaser.Scene {
     this.onResumeCallback = typeof data?.onResume === 'function' ? data.onResume : null;
     this.onReduceEffectsCallback =
       typeof data?.onReduceEffects === 'function' ? data.onReduceEffects : null;
+    this.onHighContrastCallback =
+      typeof data?.onHighContrast === 'function' ? data.onHighContrast : null;
     this.onAudioPrefsChangedCallback =
       typeof data?.onAudioPrefsChanged === 'function' ? data.onAudioPrefsChanged : null;
   }
@@ -37,19 +40,20 @@ export default class PauseScene extends Phaser.Scene {
     this.musicOn = Boolean(this.registry.get('musicOn') ?? save.musicOn);
     this.sfxOn = Boolean(this.registry.get('sfxOn') ?? save.sfxOn);
     this.reduceEffects = Boolean(this.registry.get('reduceEffects') ?? save.reduceEffects);
+    this.highContrast = Boolean(this.registry.get('highContrast') ?? save.highContrast);
 
     this.add
       .rectangle(cx, cy, CANVAS_WIDTH, CANVAS_HEIGHT, hexToInt(PALETTE.bgDeep), 0.78)
       .setInteractive();
 
     this.add
-      .rectangle(cx, cy, 480, 536, hexToInt(PALETTE.bgMid), 0.96)
+      .rectangle(cx, cy, 480, 560, hexToInt(PALETTE.bgMid), 0.96)
       .setStrokeStyle(3, hexToInt(PALETTE.cyan), 0.9);
 
     this.add
-      .text(cx, cy - 224, 'PAUSED', {
+      .text(cx, cy - 238, 'PAUSED', {
         fontFamily: FONT_FAMILY,
-        fontSize: '28px',
+        fontSize: '26px',
         color: PALETTE.orange,
         stroke: PALETTE.white,
         strokeThickness: 3
@@ -69,18 +73,22 @@ export default class PauseScene extends Phaser.Scene {
       {
         label: () => `REDUCE EFFECTS: ${this.reduceEffects ? 'ON' : 'OFF'}`,
         action: () => this._toggleReduceEffects()
+      },
+      {
+        label: () => `HIGH CONTRAST: ${this.highContrast ? 'ON' : 'OFF'}`,
+        action: () => this._toggleHighContrast()
       }
     ];
 
     this.selectedIdx = 0;
     this.items = [];
-    const startY = cy - 158;
-    const gapY = 47;
+    const startY = cy - 178;
+    const gapY = 43;
 
     specs.forEach((spec, idx) => {
       const y = startY + idx * gapY;
       const box = this.add
-        .rectangle(cx, y, 390, 42, hexToInt(PALETTE.bgDeep), 0.94)
+        .rectangle(cx, y, 396, 36, hexToInt(PALETTE.bgDeep), 0.94)
         .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.65)
         .setInteractive({ useHandCursor: true });
 
@@ -107,7 +115,7 @@ export default class PauseScene extends Phaser.Scene {
     });
 
     this.add
-      .text(cx, cy + 236, 'ESC / P: RESUME   M: MUTE   N: MUSIC', {
+      .text(cx, cy + 250, 'ESC / P: RESUME   M: MUTE   N: MUSIC', {
         fontFamily: FONT_FAMILY,
         fontSize: '9px',
         color: PALETTE.cyan
@@ -233,6 +241,16 @@ export default class PauseScene extends Phaser.Scene {
       this.onReduceEffectsCallback(this.reduceEffects);
     }
     this._refreshLabel('REDUCE EFFECTS');
+  }
+
+  _toggleHighContrast() {
+    this.highContrast = !this.highContrast;
+    this.registry.set('highContrast', this.highContrast);
+    setHighContrastPreference(this.highContrast);
+    if (this.onHighContrastCallback) {
+      this.onHighContrastCallback(this.highContrast);
+    }
+    this._refreshLabel('HIGH CONTRAST');
   }
 
   _refresh() {

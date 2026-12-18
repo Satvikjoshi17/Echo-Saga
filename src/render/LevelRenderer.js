@@ -62,6 +62,21 @@ export class LevelRenderer {
         const offset = row % 2 === 0 ? 12 : 26;
         g.fillRect(x + offset, y + 2, 2, 16);
 
+        // Deterministic (col, row) tile variation: cracks, moss & lit rivets
+        const tileHash = ((col * 73856093) ^ (row * 19349663)) >>> 0;
+        if (tileHash % 5 === 0) {
+          g.fillStyle(0x0b1033, 0.45);
+          g.fillRect(x + 8 + (tileHash % 14), y + 8, 6, 2);
+          g.fillRect(x + 12 + (tileHash % 14), y + 10, 2, 5);
+        } else if (tileHash % 7 === 0) {
+          g.fillStyle(0xc98a2b, 0.42);
+          g.fillRect(x + 6, y + 6, 3, 3);
+          g.fillRect(x + TILE_SIZE - 9, y + TILE_SIZE - 9, 3, 3);
+        } else if (tileHash % 11 === 0) {
+          g.fillStyle(grass, 0.25);
+          g.fillRect(x + 10, y + 22, 8, 2);
+        }
+
         const openUp = row > 0 && !this._isSolidChar(col, row - 1);
         const openDown = row < GRID_ROWS - 1 && !this._isSolidChar(col, row + 1);
         const openLeft = col > 0 && !this._isSolidChar(col - 1, row);
