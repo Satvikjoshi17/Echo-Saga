@@ -331,7 +331,7 @@ export const LEVELS = [
     intendedSolution: [
       'Chapter I: stand on plate a (opens Door A on the sky ledge), commit.',
       'Chapter II: move below the left edge of the sky ledge (around col 15), jump up and commit mid-air (or wait 1.5s then jump to act as a live elevator).',
-      'Chapter III: jump onto / ride Echo 2 up onto the 5-tile-high sky ledge, pass Door A, and exit. (Bonus mastery: players can beat par in 2 chapters by lifting then walking to plate a!)'
+      'Chapter III: jump onto / ride Echo 2 up onto the 5-tile-high sky ledge, pass Door A, and exit.'
     ]
   },
   {
