@@ -44,10 +44,9 @@
         padding: 0;
         width: 100%;
         height: 100%;
-        height: 100dvh;
         overflow: hidden;
         overscroll-behavior: none;
-        background-color: #070a22;
+        background: radial-gradient(circle at 50% 45%, #111842 0%, #070a22 72%);
         color: #f4f7ff;
         font-family: monospace;
         touch-action: none;
@@ -56,22 +55,29 @@
         -webkit-touch-callout: none;
         -webkit-tap-highlight-color: transparent;
       }
-      #game {
-        width: 100%;
-        height: 100%;
-        padding: env(safe-area-inset-top) env(safe-area-inset-right)
-          env(safe-area-inset-bottom) env(safe-area-inset-left);
-        display: flex;
-        align-items: center;
-        justify-content: center;
+      #stage {
+        position: fixed;
+        inset: 0;
+        padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+          env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
         overflow: hidden;
         touch-action: none;
       }
-      canvas {
+      #game {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        touch-action: none;
+      }
+      #game canvas {
         display: block;
         touch-action: none;
         image-rendering: crisp-edges;
         image-rendering: pixelated;
+        box-shadow:
+          0 0 42px rgba(45, 226, 230, 0.14),
+          0 0 0 1px rgba(45, 226, 230, 0.24);
       }
       #splash {
         position: fixed;
@@ -200,7 +206,9 @@
         <button type="button" onclick="window.location.reload()">RELOAD</button>
       </div>
     </div>
-    <div id="game"></div>
+    <div id="stage">
+      <div id="game"></div>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

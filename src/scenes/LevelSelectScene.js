@@ -43,7 +43,7 @@ export default class LevelSelectScene extends Phaser.Scene {
       .setDepth(12);
 
     this.add
-      .text(cx - 526, 86, 'ACT I — CLOCKWORK ARCHIVE', {
+      .text(94, 86, 'ACT I — CLOCKWORK ARCHIVE', {
         fontFamily: FONT_FAMILY,
         fontSize: '10px',
         color: PALETTE.orange
@@ -51,11 +51,11 @@ export default class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(12);
     this.add
-      .rectangle(cx + 128, 86, 796, 1.5, hexToInt(PALETTE.orange), 0.35)
+      .rectangle(774, 86, 824, 1.5, hexToInt(PALETTE.orange), 0.35)
       .setDepth(11);
 
     this.add
-      .text(cx - 526, 398, 'ACT II — HARD-LIGHT VAULT', {
+      .text(94, 398, 'ACT II — HARD-LIGHT VAULT', {
         fontFamily: FONT_FAMILY,
         fontSize: '10px',
         color: PALETTE.cyan
@@ -63,7 +63,7 @@ export default class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(12);
     this.add
-      .rectangle(cx + 132, 398, 788, 1.5, hexToInt(PALETTE.cyan), 0.5)
+      .rectangle(778, 398, 816, 1.5, hexToInt(PALETTE.cyan), 0.5)
       .setDepth(11);
 
     this.cards = [];

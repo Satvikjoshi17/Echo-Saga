@@ -20,9 +20,9 @@ function hexToInt(hex) {
   return Number.parseInt(hex.slice(1), 16);
 }
 
-const TIMELINE_X = 140;
-const TIMELINE_Y = 650;
 const TIMELINE_W = 980;
+const TIMELINE_X = (CANVAS_WIDTH - TIMELINE_W) / 2;
+const TIMELINE_Y = 650;
 const TIMELINE_H = 16;
 
 export default class HudScene extends Phaser.Scene {
@@ -196,7 +196,7 @@ export default class HudScene extends Phaser.Scene {
       .setDepth(10);
 
     this.controlsText = this.add
-      .text(CANVAS_WIDTH / 2 - 44, 694, '', {
+      .text(CANVAS_WIDTH / 2, 694, '', {
         fontFamily: FONT_FAMILY,
         fontSize: '9px',
         color: PALETTE.white

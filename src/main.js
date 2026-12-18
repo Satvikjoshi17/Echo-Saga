@@ -81,22 +81,31 @@ try {
 
 if (typeof window !== 'undefined' && game) {
   let settleTimer = null;
-  const refreshScale = () => {
+  const syncViewportBounds = () => {
+    const stage = document.getElementById('stage');
+    if (stage && window.visualViewport) {
+      const vv = window.visualViewport;
+      stage.style.width = `${Math.round(vv.width)}px`;
+      stage.style.height = `${Math.round(vv.height)}px`;
+      stage.style.left = `${Math.round(vv.offsetLeft)}px`;
+      stage.style.top = `${Math.round(vv.offsetTop)}px`;
+    }
     if (game && game.scale) {
       game.scale.refresh();
     }
-    if (settleTimer) clearTimeout(settleTimer);
-    settleTimer = setTimeout(() => {
-      if (game && game.scale) {
-        game.scale.refresh();
-      }
-    }, 150);
   };
+  const refreshScale = () => {
+    syncViewportBounds();
+    if (settleTimer) clearTimeout(settleTimer);
+    settleTimer = setTimeout(syncViewportBounds, 150);
+  };
+  syncViewportBounds();
   window.addEventListener('resize', refreshScale);
   window.addEventListener('orientationchange', refreshScale);
   document.addEventListener('fullscreenchange', refreshScale);
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', refreshScale);
+    window.visualViewport.addEventListener('scroll', refreshScale);
   }
 
   game.events.once(Phaser.Core.Events.READY, () => {
