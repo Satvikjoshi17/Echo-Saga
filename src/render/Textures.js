@@ -532,4 +532,68 @@ export function generateTextures(scene) {
     g.generateTexture('bg_castle_layer', 1280, 240);
     g.destroy();
   }
+
+  // Soft 256x256 radial light sprite for Lighting.js MULTIPLY/ADD pools
+  if (!scene.textures.exists('light_radial')) {
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    const steps = 28;
+    for (let i = steps; i >= 1; i--) {
+      const frac = i / steps;
+      const r = Math.round(128 * frac);
+      const alpha = Math.pow(1 - frac, 1.8) * 0.22;
+      g.fillStyle(0xffffff, alpha);
+      g.fillCircle(128, 128, r);
+    }
+    g.fillStyle(0xffffff, 0.35);
+    g.fillCircle(128, 128, 18);
+    g.generateTexture('light_radial', 256, 256);
+    g.destroy();
+  }
+
+  // Clockwork Archive gears (Act I backdrop)
+  const makeGear = (key, size, teeth, innerR, outerR) => {
+    if (scene.textures.exists(key)) return;
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    const c = size / 2;
+    g.lineStyle(4, 0xffffff, 0.9);
+    g.strokeCircle(c, c, outerR - 6);
+    g.strokeCircle(c, c, innerR);
+    for (let i = 0; i < teeth; i++) {
+      const a = (i / teeth) * Math.PI * 2;
+      const x1 = c + Math.cos(a) * (outerR - 7);
+      const y1 = c + Math.sin(a) * (outerR - 7);
+      const x2 = c + Math.cos(a) * outerR;
+      const y2 = c + Math.sin(a) * outerR;
+      g.lineStyle(5, 0xffffff, 0.95);
+      g.beginPath();
+      g.moveTo(x1, y1);
+      g.lineTo(x2, y2);
+      g.strokePath();
+    }
+    for (let s = 0; s < 4; s++) {
+      const a = (s / 4) * Math.PI * 2;
+      g.lineStyle(3, 0xffffff, 0.75);
+      g.beginPath();
+      g.moveTo(c + Math.cos(a) * innerR, c + Math.sin(a) * innerR);
+      g.lineTo(c + Math.cos(a) * (outerR - 8), c + Math.sin(a) * (outerR - 8));
+      g.strokePath();
+    }
+    g.generateTexture(key, size, size);
+    g.destroy();
+  };
+  makeGear('gear_large', 128, 12, 18, 60);
+  makeGear('gear_small', 80, 8, 12, 36);
+
+  // Hard-Light Vault hex grid tile (Act II backdrop)
+  if (!scene.textures.exists('vault_hex')) {
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.lineStyle(1, cyan, 0.55);
+    g.strokeRect(4, 4, 88, 88);
+    g.strokeRect(20, 20, 56, 56);
+    g.fillStyle(cyan, 0.45);
+    g.fillRect(46, 2, 4, 4);
+    g.fillRect(2, 46, 4, 4);
+    g.generateTexture('vault_hex', 96, 96);
+    g.destroy();
+  }
 }
