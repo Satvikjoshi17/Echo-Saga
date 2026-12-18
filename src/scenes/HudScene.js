@@ -616,6 +616,7 @@ export default class HudScene extends Phaser.Scene {
       this.introTimer.remove(false);
       this.introTimer = null;
     }
+    audioSynth.playCardTock();
     this.tweens.killTweensOf(this.introContainer);
     this.introContainer.setAlpha(1);
     this.introTimer = this.time.delayedCall(2000, () => {

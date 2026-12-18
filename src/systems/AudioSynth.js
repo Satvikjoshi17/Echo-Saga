@@ -367,6 +367,12 @@ export class AudioSynth {
       case 'ui_click':
         this._tone('sine', 880, 880, 0.05, 0.18);
         break;
+      case 'ui_hover':
+        this._tone('sine', 660, 720, 0.03, 0.06);
+        break;
+      case 'card_tock':
+        this._tone('triangle', 180, 140, 0.045, 0.14);
+        break;
       case 'echo_land':
         this._tone('triangle', 587.33, 587.33, 0.06, 0.2, 0);
         this._tone('sine', 587.33, 880, 0.11, 0.18, 0);
@@ -374,6 +380,16 @@ export class AudioSynth {
         break;
       default:
         break;
+    }
+  }
+
+  playHover() {
+    this.play('ui_hover');
+  }
+
+  playCardTock() {
+    if (this.ctx && this.ctx.state === 'running') {
+      this.play('card_tock');
     }
   }
 
