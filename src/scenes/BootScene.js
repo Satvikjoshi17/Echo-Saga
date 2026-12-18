@@ -75,6 +75,7 @@ export default class BootScene extends Phaser.Scene {
     const effectiveMuted = FEATURES.muteOverride || save.muted;
     this.registry.set('muted', effectiveMuted);
     this.registry.set('reduceEffects', save.reduceEffects);
+    this.registry.set('highContrast', save.highContrast);
     this.registry.set('musicOn', save.musicOn);
     this.registry.set('sfxOn', save.sfxOn);
     audioSynth.setMuted(effectiveMuted);
