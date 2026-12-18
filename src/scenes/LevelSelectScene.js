@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { CANVAS_WIDTH, CANVAS_HEIGHT, PALETTE, FONT_FAMILY } from '../config.js';
+import { FEATURES } from '../config/features.js';
 import { LEVELS } from '../core/levels.js';
 import { loadSaveData, setMutedPreference } from '../systems/Storage.js';
 import { audioSynth } from '../systems/AudioSynth.js';
@@ -53,7 +54,7 @@ export default class LevelSelectScene extends Phaser.Scene {
       const x = startX + col * (cardW + gapX);
       const y = startY + row * (cardH + gapY);
 
-      const unlocked = lvl.id <= this.saveData.unlocked;
+      const unlocked = FEATURES.unlockAll || lvl.id <= this.saveData.unlocked;
       const isAct2 = Boolean(lvl.echoPlatforms || lvl.act === 2);
       const stars = Number(this.saveData.stars[lvl.id] || 0);
       const bestChap = this.saveData.bestChapters[lvl.id];

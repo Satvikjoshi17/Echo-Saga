@@ -211,6 +211,18 @@ export default class HudScene extends Phaser.Scene {
       .setOrigin(1, 0.5)
       .setDepth(10);
 
+    this.portraitHintText = this.add
+      .text(CANVAS_WIDTH / 2, 50, '↻ ROTATE FOR LANDSCAPE', {
+        fontFamily: FONT_FAMILY,
+        fontSize: '9px',
+        color: PALETTE.cyan,
+        backgroundColor: '#0b1033cc',
+        padding: { x: 8, y: 3 }
+      })
+      .setOrigin(0.5)
+      .setDepth(95)
+      .setVisible(false);
+
     this.isRewindingHud = false;
 
     this._createTouchControls();
@@ -753,6 +765,11 @@ export default class HudScene extends Phaser.Scene {
       this.musicIndicatorText.setText(`♪ ${activeLayers}`);
       this.musicIndicatorText.setColor(musicActive ? PALETTE.cyan : '#556091');
       this.musicIndicatorText.setAlpha(musicActive ? 1 : 0.55);
+    }
+
+    if (this.portraitHintText && typeof window !== 'undefined') {
+      const isPortraitPhone = this.touchVisible && window.innerHeight > window.innerWidth;
+      this.portraitHintText.setVisible(isPortraitPhone);
     }
 
     if (s.isReady) {

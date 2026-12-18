@@ -290,6 +290,28 @@ export default class ReplayScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(103);
 
+    // Showcase nudge after Level 2 so judges can jump directly to Hard-Light (Level 7)
+    if (this.parsedLevel.id === 2) {
+      const hlBox = this.add
+        .rectangle(cx, cardY + 150, 330, 32, hexToInt(PALETTE.bgDeep), 0.94)
+        .setStrokeStyle(1.5, hexToInt(PALETTE.cyan), 0.95)
+        .setDepth(102)
+        .setInteractive({ useHandCursor: true });
+      this.add
+        .text(cx, cardY + 150, 'TRY HARD-LIGHT — LEVEL 7  ▶', {
+          fontFamily: FONT_FAMILY,
+          fontSize: '10px',
+          color: PALETTE.cyan
+        })
+        .setOrigin(0.5)
+        .setDepth(103);
+      hlBox.on('pointerdown', () => {
+        audioSynth.resume();
+        audioSynth.play('ui_click');
+        this.scene.start('GameScene', { levelIndex: 6 });
+      });
+    }
+
     this._refreshButtons();
 
     this._onKeyDown = (event) => {

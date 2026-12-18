@@ -1,6 +1,8 @@
 import '@fontsource/press-start-2p';
 import Phaser from 'phaser';
 import { CANVAS_WIDTH, CANVAS_HEIGHT, PALETTE } from './config.js';
+import { FEATURES } from './config/features.js';
+import { audioSynth } from './systems/AudioSynth.js';
 import BootScene from './scenes/BootScene.js';
 import TitleScene from './scenes/TitleScene.js';
 import HowToPlayScene from './scenes/HowToPlayScene.js';
@@ -11,8 +13,23 @@ import PauseScene from './scenes/PauseScene.js';
 import ReplayScene from './scenes/ReplayScene.js';
 import EndingScene from './scenes/EndingScene.js';
 
+function detectRendererType() {
+  if (typeof document === 'undefined') return Phaser.CANVAS;
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+    return gl ? Phaser.AUTO : Phaser.CANVAS;
+  } catch {
+    return Phaser.CANVAS;
+  }
+}
+
+if (FEATURES.muteOverride) {
+  audioSynth.setMuted(true);
+}
+
 const config = {
-  type: Phaser.AUTO,
+  type: detectRendererType(),
   parent: 'game',
   width: CANVAS_WIDTH,
   height: CANVAS_HEIGHT,
@@ -47,9 +64,22 @@ const config = {
   ]
 };
 
-const game = new Phaser.Game(config);
+let game = null;
+try {
+  game = new Phaser.Game(config);
+} catch (err) {
+  console.warn('WebGL Phaser boot failed, retrying Canvas renderer:', err);
+  try {
+    game = new Phaser.Game({ ...config, type: Phaser.CANVAS });
+  } catch (fatalErr) {
+    console.error('Fatal Phaser initialization error:', fatalErr);
+    if (typeof window !== 'undefined' && typeof window.__showFatalError === 'function') {
+      window.__showFatalError(fatalErr?.message || 'Unable to initialize graphics context.');
+    }
+  }
+}
 
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && game) {
   let settleTimer = null;
   const refreshScale = () => {
     if (game && game.scale) {
