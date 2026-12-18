@@ -93,13 +93,42 @@ export class Lighting {
   }
 
   update(dtSec, mgr, _heroVisible = true) {
+    const sim = mgr.simulation;
+    this._renderFrame(dtSec, {
+      showHero: !mgr.isDying && !mgr.isWon,
+      heroX: sim.hero.x,
+      heroY: sim.hero.y,
+      ridingEchoIndex: sim.ridingEchoIndex,
+      echoes: mgr.echoes,
+      echoPoses: sim.echoPoses,
+      tickCount: sim.tickCount,
+      platePressed: sim.platePressed,
+      doorOpen: sim.doorOpen
+    });
+  }
+
+  updatePlayback(dtSec, playback, recordings) {
+    const ws = playback.worldState;
+    this._renderFrame(dtSec, {
+      showHero: false,
+      heroX: 0,
+      heroY: 0,
+      ridingEchoIndex: -1,
+      echoes: recordings,
+      echoPoses: playback.poses,
+      tickCount: playback.tickCount,
+      platePressed: ws.platePressed,
+      doorOpen: ws.doorOpen
+    });
+  }
+
+  _renderFrame(dtSec, frame) {
     this.timeSec += dtSec;
     const wantMap = this.enabled && !this.highContrast && this.tier > 0 && this.rt !== null;
     const targetAlpha = wantMap ? 1 : 0;
     const fadeStep = dtSec > 0 ? Math.min(1, dtSec / 0.3) : 1;
     this.fadeAlpha += (targetAlpha - this.fadeAlpha) * fadeStep;
 
-    const sim = mgr.simulation;
     const halfW = PHYSICS.playerBox.w / 2;
     const halfH = PHYSICS.playerBox.h / 2;
 
@@ -118,16 +147,16 @@ export class Lighting {
     const exitPulse = 1 + 0.1 * Math.sin(this.timeSec * 2.6);
     addGlow(this.level.exit.x + 20, this.level.exit.y + 20, 74 * exitPulse, EXIT_LIGHT_HEX, 0.22);
 
-    if (!mgr.isDying && !mgr.isWon) {
-      addGlow(sim.hero.x + halfW, sim.hero.y + halfH, 58, HERO_LIGHT_HEX, 0.16);
-      if (this.level.echoPlatforms && sim.ridingEchoIndex >= 0) {
-        const echoCol = hexToInt(ECHO_COLORS[sim.ridingEchoIndex % ECHO_COLORS.length]);
-        addGlow(sim.hero.x + halfW, sim.hero.y + PHYSICS.playerBox.h, 46, echoCol, 0.32);
+    if (frame.showHero) {
+      addGlow(frame.heroX + halfW, frame.heroY + halfH, 58, HERO_LIGHT_HEX, 0.16);
+      if (this.level.echoPlatforms && frame.ridingEchoIndex >= 0) {
+        const echoCol = hexToInt(ECHO_COLORS[frame.ridingEchoIndex % ECHO_COLORS.length]);
+        addGlow(frame.heroX + halfW, frame.heroY + PHYSICS.playerBox.h, 46, echoCol, 0.32);
       }
     }
 
     for (let i = 0; i < this.level.plates.length && gIdx < MAX_GLOW_SLOTS; i++) {
-      if (sim.platePressed[i] === 1) {
+      if (frame.platePressed[i] === 1) {
         const t = this.level.plates[i].tiles[0];
         addGlow(t.col * 40 + 20, t.row * 40 + 30, 52, hexToInt(PALETTE.cyan), 0.22);
       }
@@ -160,12 +189,10 @@ export class Lighting {
 
     this.rt.beginDraw();
 
-    // Hero warm light (220 px)
-    if (!mgr.isDying && !mgr.isWon) {
-      stampLight(sim.hero.x + halfW, sim.hero.y + halfH, 220, HERO_LIGHT_HEX, 0.95);
+    if (frame.showHero) {
+      stampLight(frame.heroX + halfW, frame.heroY + halfH, 220, HERO_LIGHT_HEX, 0.95);
     }
 
-    // Exit pulsing light (180 px +/- 10%)
     stampLight(
       this.level.exit.x + 20,
       this.level.exit.y + 20,
@@ -174,27 +201,24 @@ export class Lighting {
       0.88
     );
 
-    // Echo lights (200 px moving at 0.9, holding final pose at 0.6)
-    for (let i = 0; i < mgr.echoes.length; i++) {
-      const rec = mgr.echoes[i];
-      const pose = sim.echoPoses[i];
+    for (let i = 0; i < frame.echoes.length; i++) {
+      const rec = frame.echoes[i];
+      const pose = frame.echoPoses[i];
       if (!pose) continue;
-      const moving = sim.tickCount < rec.length;
+      const moving = frame.tickCount < rec.length;
       const colInt = hexToInt(ECHO_COLORS[i % ECHO_COLORS.length]);
       stampLight(pose.x + halfW, pose.y + halfH, 200, colInt, moving ? 0.9 : 0.6);
     }
 
-    // Pressed plate lights (110 px)
     for (let i = 0; i < this.level.plates.length; i++) {
-      if (sim.platePressed[i] === 1) {
+      if (frame.platePressed[i] === 1) {
         const t = this.level.plates[i].tiles[0];
         stampLight(t.col * 40 + 20, t.row * 40 + 30, 110, hexToInt(PALETTE.cyan), 0.75);
       }
     }
 
-    // Open door lights (120 px cyan)
     for (let d = 0; d < this.level.doorsList.length; d++) {
-      if (sim.doorOpen[d] === 1) {
+      if (frame.doorOpen[d] === 1) {
         const tiles = this.level.doorsList[d].tiles;
         const midTile = tiles[Math.floor(tiles.length / 2)];
         if (midTile) {
