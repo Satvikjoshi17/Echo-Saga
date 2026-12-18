@@ -13,9 +13,10 @@
 
 A deterministic **2D time-loop puzzle platformer** where you don't just retry failed runs — you **freeze them into glowing allies** and co-operate with your own past selves.
 
-[![Release](https://img.shields.io/badge/release-v1.1.0_Act_II-2de2e6?style=for-the-badge&labelColor=0b1033)](https://github.com/Satvikjoshi17/Echo-Saga/releases)
+[![Release](https://img.shields.io/badge/release-v1.2.0_Living_Saga-2de2e6?style=for-the-badge&labelColor=0b1033)](https://github.com/Satvikjoshi17/Echo-Saga/releases)
 [![Phaser 3](https://img.shields.io/badge/Phaser-3.90.0-ff9f1c?style=for-the-badge&labelColor=0b1033)](https://phaser.io/)
-[![Tests](https://img.shields.io/badge/node%3Atest-28%2F28_passing-58d66b?style=for-the-badge&labelColor=0b1033)](#running-testing--building-locally)
+[![Tests](https://img.shields.io/badge/node%3Atest-38%2F38_passing-58d66b?style=for-the-badge&labelColor=0b1033)](#running-testing--building-locally)
+[![Hosted on Vercel](https://img.shields.io/badge/hosted_on-Vercel-f4f7ff?style=for-the-badge&labelColor=0b1033)](#deployment)
 [![Zero Assets](https://img.shields.io/badge/external_assets-0_files_(100%25_procedural)-ff5edb?style=for-the-badge&labelColor=0b1033)](#zero-external-assets--procedural-forge)
 [![License: MIT](https://img.shields.io/badge/license-MIT-f4f7ff?style=for-the-badge&labelColor=0b1033)](LICENSE)
 
@@ -170,33 +171,43 @@ src/
 │   ├── Recording.js        # Growable Float32Array [x, y, facing, animState] buffer
 │   ├── Simulation.js       # 60 Hz AABB physics, Hard-Light carry, triggers, doors, hazards
 │   ├── Playback.js         # Physics-free multi-chapter replay engine
-│   └── ChapterManager.js   # Chapters, echoes, undo, cap, death respawn, stars
+│   ├── ChapterManager.js   # Chapters, echoes, undo, cap, death respawn, stars
+│   ├── EchoEvents.js       # Zero-allocation jump/land cue extraction
+│   ├── MusicData.js        # 128-step Am/F/C/G patterns, layer specs, brightness curves
+│   └── RewindMath.js       # Cubic-ease rewind duration & frame scrubbing math
 ├── systems/
 │   ├── Input.js            # Keyboard + pointer-ID multi-touch state & single-tick edges
-│   ├── AudioSynth.js       # Zero-asset Web Audio API synthesizer (14 effects)
-│   ├── Storage.js          # try/catch localStorage persistence + v1.0→v1.1 save migration
+│   ├── AudioSynth.js       # Shared Web Audio graph (compressor + SFX/Music buses)
+│   ├── MusicEngine.js      # 128-step adaptive procedural ensemble scheduler
+│   ├── EchoAudio.js        # WeakMap-cached pitched/panned echo jump & land audio
+│   ├── Storage.js          # try/catch localStorage persistence & preference save
 │   └── Share.js            # Clipboard share-card formatter + textarea fallback
 ├── render/
 │   ├── Textures.js         # Procedural pixel matrices, tiles, portals & echo_crown
 │   ├── LevelRenderer.js    # Baked tilemap, plates, pads, doors, spikes & exit rings
 │   ├── ActorSprites.js     # Hero + pooled echo sprites, t-3/6/9 trails, crowns & badges
-│   └── Effects.js          # 3-layer parallax sky, flashes & Phaser 3.60+ particles
+│   ├── Effects.js          # 3-layer parallax sky, flashes & Phaser 3.60+ particles
+│   └── RewindFx.js         # Time-rewind scrub sprites, chromatic split & scanline wipe
 └── scenes/
     ├── BootScene.js        # Validates all 9 levels, loads fonts & generates textures
-    ├── TitleScene.js       # Parallax sky, live looping echo demo & navigation menu
+    ├── TitleScene.js       # Parallax sky, live looping echo demo & ambient music
     ├── HowToPlayScene.js   # 3-panel visual rulebook & controls reference
     ├── LevelSelectScene.js # 3x3 campaign grid with stars, locks & Act II badges
-    ├── GameScene.js        # 60 Hz accumulator loop, audio & particle orchestration
-    ├── HudScene.js         # Chapter pips, echo timeline bar, Hard-Light badge & touch UI
-    ├── PauseScene.js       # Resume, Restart Level, Level Select, Mute, Reduce Effects
-    ├── ReplayScene.js      # Overlaid Saga Replay + chapter lanes + Share button
+    ├── GameScene.js        # 60 Hz accumulator loop, rewind FX & adaptive audio wiring
+    ├── HudScene.js         # Chapter pips, rewind timeline scrub, ♪ counter & touch UI
+    ├── PauseScene.js       # Resume, Restart, Level Select, Mute, Music, SFX, Reduce FX
+    ├── ReplayScene.js      # Overlaid Saga Replay, ensemble music & Share card
     └── EndingScene.js      # 'THE SAGA IS WRITTEN' 9-level scorecard (max 27 stars)
 
 tests/
 ├── simulation.test.js      # Determinism, 60 Hz physics, plates, pads, doors, anti-crush
 ├── levels.test.js          # All 9 level validations, Levels 1-6 solvability bots, storage
 ├── chapters.test.js        # Commit cooldown, undo, death respawn, cap, share, audio
-└── echoPlatforms.test.js   # Hard-Light carry physics, ceiling safety, Level 7-9 bots & migration
+├── echoPlatforms.test.js   # Hard-Light carry physics, ceiling safety, Level 7-9 bots & migration
+├── golden.test.js          # SHA-256 regression guard for Level 1 & Level 7 recordings
+├── echoEvents.test.js      # Jump/land edge extraction & sorting tests
+├── musicData.test.js       # Tempo, chord harmony (A minor), patterns & brightness tests
+└── rewindMath.test.js      # Scrub frame monotonicity, bounds & pure-core import guard
 ```
 
 ---
@@ -209,7 +220,7 @@ tests/
 # 1. Install dependencies
 npm install
 
-# 2. Run the full 28-test deterministic suite (Node built-in node:test)
+# 2. Run the full 38-test deterministic suite (Node built-in node:test)
 npm test
 
 # 3. Start local dev server
@@ -226,13 +237,13 @@ npm run preview
 
 ## Deployment
 
-`vite.config.js` configures `base: './'`, making `dist/` completely portable across static hosts with zero runtime backend calls.
+Echo Saga is **hosted on Vercel** as a zero-backend static Vite build (`base: './'` in `vite.config.js`). Every push to `main` is verified by GitHub Actions CI (`npm ci && npm test && npm run build`) and deployed directly by Vercel.
 
 | Platform | Setup | Config Included |
 | :--- | :--- | :---: |
-| **Vercel** | Import repo or run `npx vercel --prod` (Build: `npm run build`, Output: `dist`) | [vercel.json](vercel.json) |
-| **Netlify** | Connect repo or drag-and-drop `dist/` (Build: `npm run build`, Publish: `dist`) | [netlify.toml](netlify.toml) |
-| **GitHub Pages** | **Settings → Pages → Source: GitHub Actions**; pushing to `main` runs `npm test` + builds + deploys | [.github/workflows/deploy.yml](.github/workflows/deploy.yml) |
+| **Vercel (Primary)** | Connected to GitHub (`main` auto-deploys), or `npx vercel --prod` (`npm run build` → `dist`) | [vercel.json](vercel.json) |
+| **Netlify (Optional)** | Connect repo or drag-and-drop `dist/` (`npm run build` → `dist`) | [netlify.toml](netlify.toml) |
+| **GitHub Actions CI** | Runs automated test + build verification on pushes/PRs to `main` | [.github/workflows/deploy.yml](.github/workflows/deploy.yml) |
 
 ---
 
