@@ -15,6 +15,7 @@ import { parseLevel } from '../core/LevelParser.js';
 import { Playback } from '../core/Playback.js';
 import { toRoman } from '../core/ChapterManager.js';
 import { formatMedalLabels } from '../core/Medals.js';
+import { encodeSagaCode } from '../core/SagaCode.js';
 import { analyzeDirectorsCut, directorsCutActive, letterboxBarHeight } from '../core/DirectorsCut.js';
 import { LevelRenderer } from '../render/LevelRenderer.js';
 import { ActorSprites } from '../render/ActorSprites.js';
@@ -47,10 +48,12 @@ export default class ReplayScene extends Phaser.Scene {
     this.levelIndex = typeof data?.levelIndex === 'number' ? data.levelIndex : 0;
     this.parsedLevel = data?.parsedLevel || parseLevel(LEVELS[this.levelIndex] || LEVELS[0]);
     this.recordings = data?.recordings || [];
+    this.chapterInputLogs = Array.isArray(data?.chapterInputLogs) ? data.chapterInputLogs : [];
     this.chaptersUsed = data?.chaptersUsed || this.recordings.length || 1;
     this.stars = data?.stars || 1;
     this.medals = data?.medals || { swift: false, flawless: false };
     this.coldOpenAutoAdvance = Boolean(data?.coldOpenAutoAdvance);
+    this.fromChallenge = Boolean(data?.fromChallenge);
   }
 
   create() {
@@ -237,10 +240,10 @@ export default class ReplayScene extends Phaser.Scene {
       .setDepth(100);
 
     this.add
-      .text(cx, cardY - 94, 'CHAPTER SUMMARY', {
+      .text(cx, cardY - 94, this.fromChallenge ? 'CHALLENGE REPLAY' : 'CHAPTER SUMMARY', {
         fontFamily: FONT_FAMILY,
         fontSize: '20px',
-        color: PALETTE.orange
+        color: this.fromChallenge ? PALETTE.cyan : PALETTE.orange
       })
       .setOrigin(0.5)
       .setDepth(101);
@@ -361,7 +364,15 @@ export default class ReplayScene extends Phaser.Scene {
       {
         label: () => (this.clipRecorder?.isRecording ? 'STOP CLIP' : canRecordClip ? 'SAVE CLIP' : 'NO CLIP API'),
         action: () => this._handleSaveClip()
-      }
+      },
+      ...(FEATURES.sagaCode && this.chapterInputLogs.length > 0
+        ? [
+            {
+              label: 'CHALLENGE LINK',
+              action: () => this._handleChallengeLink()
+            }
+          ]
+        : [])
     ];
 
     this.selectedBtn = 0;
@@ -465,11 +476,19 @@ export default class ReplayScene extends Phaser.Scene {
         audioSynth.playHover();
         this._refreshButtons();
       } else if (k === 'ArrowDown' || k === 's' || k === 'S') {
-        this.selectedBtn = this.selectedBtn < 4 ? (this.selectedBtn < 2 ? 4 : 5) : this.selectedBtn - 4;
+        if (this.selectedBtn < 4) {
+          this.selectedBtn = Math.min(this.buttons.length - 1, 4 + Math.floor((this.selectedBtn * (this.buttons.length - 4)) / 4));
+        } else {
+          this.selectedBtn = Math.min(3, this.selectedBtn - 4);
+        }
         audioSynth.playHover();
         this._refreshButtons();
       } else if (k === 'ArrowUp' || k === 'w' || k === 'W') {
-        this.selectedBtn = this.selectedBtn >= 4 ? this.selectedBtn - 4 : this.selectedBtn < 2 ? 4 : 5;
+        if (this.selectedBtn >= 4) {
+          this.selectedBtn = Math.min(3, this.selectedBtn - 4);
+        } else {
+          this.selectedBtn = Math.min(this.buttons.length - 1, 4 + Math.floor((this.selectedBtn * (this.buttons.length - 4)) / 4));
+        }
         audioSynth.playHover();
         this._refreshButtons();
       } else if (k === 'Enter' || k === ' ') {
@@ -553,6 +572,28 @@ export default class ReplayScene extends Phaser.Scene {
     if (this.shareStatusText && this.shareStatusText.scene) {
       this.shareStatusText.setColor(started ? PALETTE.cyan : PALETTE.danger);
       this.shareStatusText.setText(started ? 'RECORDING REPLAY CLIP...' : 'COULD NOT START CLIP RECORDING');
+    }
+  }
+
+  async _handleChallengeLink() {
+    if (!this.chapterInputLogs || this.chapterInputLogs.length === 0) return;
+    try {
+      const code = encodeSagaCode(this.parsedLevel.id, this.chapterInputLogs);
+      const base =
+        typeof window !== 'undefined' && window.location
+          ? `${window.location.origin}${window.location.pathname}`
+          : '';
+      const challengeUrl = `${base}?saga=${code}`;
+      const ok = await copyToClipboard(challengeUrl);
+      if (this.shareStatusText && this.shareStatusText.scene) {
+        this.shareStatusText.setColor(ok ? PALETTE.cyan : PALETTE.danger);
+        this.shareStatusText.setText(ok ? 'COPIED SAGA CHALLENGE LINK!' : 'CHALLENGE COPY FAILED');
+      }
+    } catch {
+      if (this.shareStatusText && this.shareStatusText.scene) {
+        this.shareStatusText.setColor(PALETTE.danger);
+        this.shareStatusText.setText('COULD NOT ENCODE SAGA CODE');
+      }
     }
   }
 

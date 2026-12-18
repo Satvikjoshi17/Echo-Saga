@@ -29,7 +29,7 @@ export function createFeatureFlags() {
     lighting: flag('lighting', true),
     backdrops: flag('backdrops', true),
     directorsCut: flag('director', true),
-    sagaCode: flag('sagacode', false),
+    sagaCode: flag('sagacode', true),
     devTools: flag('dev', false),
     muteOverride: flag('mute', false),
     coldOpenForced: Boolean(params && params.get('coldopen') === '1'),

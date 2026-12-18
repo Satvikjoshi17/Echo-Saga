@@ -6,7 +6,9 @@ import { loadSaveData } from '../systems/Storage.js';
 import { audioSynth } from '../systems/AudioSynth.js';
 import { musicEngine } from '../systems/MusicEngine.js';
 import { LEVELS } from '../core/levels.js';
+import { parseLevel } from '../core/LevelParser.js';
 import { validateAllLevels } from '../core/LevelParser.js';
+import { extractSagaCodeFromLocation, tryDecodeSagaCode, reconstructChallengePlayback } from '../core/SagaCode.js';
 
 function hexToInt(hex) {
   return Number.parseInt(hex.slice(1), 16);
@@ -107,6 +109,31 @@ export default class BootScene extends Phaser.Scene {
     loadingText.destroy();
     barBg.destroy();
     barFill.destroy();
+
+    if (FEATURES.sagaCode && typeof window !== 'undefined' && window.location) {
+      const code = extractSagaCodeFromLocation(window.location);
+      const decoded = code ? tryDecodeSagaCode(code) : null;
+      if (decoded) {
+        const levelIndex = LEVELS.findIndex((l) => l.id === decoded.levelId);
+        if (levelIndex >= 0) {
+          const parsedLevel = parseLevel(LEVELS[levelIndex]);
+          const challenge = reconstructChallengePlayback(parsedLevel, decoded.chapterRles);
+          if (challenge.recordings.length > 0) {
+            this.scene.start('ReplayScene', {
+              levelIndex,
+              parsedLevel,
+              recordings: challenge.recordings,
+              chapterInputLogs: decoded.chapterRles,
+              chaptersUsed: challenge.chaptersUsed,
+              stars: challenge.stars,
+              fromChallenge: true
+            });
+            return;
+          }
+        }
+      }
+    }
+
     this.scene.start('TitleScene');
   }
 }
