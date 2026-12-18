@@ -6,6 +6,7 @@ import {
   ECHO_COLORS,
   FONT_FAMILY
 } from '../config.js';
+import { FEATURES } from '../config/features.js';
 import { LEVELS } from '../core/levels.js';
 import {
   getContinueLevelIndex,
@@ -13,6 +14,7 @@ import {
   setMutedPreference,
   setMusicEnabledPreference
 } from '../systems/Storage.js';
+import { shouldRunColdOpen } from '../systems/ColdOpenDirector.js';
 import { audioSynth } from '../systems/AudioSynth.js';
 import { musicEngine } from '../systems/MusicEngine.js';
 import { ParallaxBackground } from '../render/Effects.js';
@@ -75,6 +77,11 @@ export default class TitleScene extends Phaser.Scene {
     audioSynth.setMuted(this.muted);
     audioSynth.setSfxEnabled(save.sfxOn);
     musicEngine.setMusicEnabled(this.musicOn);
+
+    if (shouldRunColdOpen(save, FEATURES)) {
+      this._createColdOpenGate(cx, cy);
+      return;
+    }
 
     const menuSpecs = [
       {
@@ -262,6 +269,68 @@ export default class TitleScene extends Phaser.Scene {
       .sprite(180, floorY, 'hero_run_0')
       .setOrigin(0.5, 1)
       .setDepth(8);
+  }
+
+  _createColdOpenGate(cx, cy) {
+    this._coldOpenPrompt = this.add
+      .text(cx, cy + 56, 'Press any key / Tap to begin', {
+        fontFamily: FONT_FAMILY,
+        fontSize: '14px',
+        color: PALETTE.cyan
+      })
+      .setOrigin(0.5)
+      .setDepth(22);
+
+    this.add
+      .text(cx, cy + 104, 'Headphones recommended', {
+        fontFamily: FONT_FAMILY,
+        fontSize: '9px',
+        color: PALETTE.white
+      })
+      .setOrigin(0.5)
+      .setAlpha(0.68)
+      .setDepth(22);
+
+    this.tweens.add({
+      targets: this._coldOpenPrompt,
+      alpha: 0.4,
+      duration: 950,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut'
+    });
+
+    let triggered = false;
+    const beginColdOpen = () => {
+      if (triggered) return;
+      triggered = true;
+      audioSynth.resume();
+      audioSynth.play('ui_click');
+      this.cameras.main.fadeOut(320, 11, 16, 51);
+      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+        this.scene.start('GameScene', { levelIndex: 0, coldOpen: true });
+      });
+    };
+
+    this._onAnyPointer = () => beginColdOpen();
+    this._onKeyDown = () => beginColdOpen();
+    this.input.on('pointerdown', this._onAnyPointer);
+    this.input.keyboard.on('keydown', this._onKeyDown);
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      if (this._onAnyPointer) {
+        this.input.off('pointerdown', this._onAnyPointer);
+        this._onAnyPointer = null;
+      }
+      if (this.input.keyboard && this._onKeyDown) {
+        this.input.keyboard.off('keydown', this._onKeyDown);
+        this._onKeyDown = null;
+      }
+      if (this.parallax) {
+        this.parallax.destroy();
+        this.parallax = null;
+      }
+    });
   }
 
   _maybeStartAmbient() {

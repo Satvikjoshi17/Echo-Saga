@@ -8,6 +8,7 @@ const DEFAULT_SAVE = {
   reduceEffects: false,
   musicOn: true,
   sfxOn: true,
+  coldOpenDone: false,
   tips: {}
 };
 
@@ -38,6 +39,7 @@ export function loadSaveData() {
       reduceEffects: Boolean(parsed.reduceEffects),
       musicOn: parsed.musicOn !== undefined ? Boolean(parsed.musicOn) : true,
       sfxOn: parsed.sfxOn !== undefined ? Boolean(parsed.sfxOn) : true,
+      coldOpenDone: Boolean(parsed.coldOpenDone),
       tips: parsed.tips && typeof parsed.tips === 'object' ? { ...parsed.tips } : {}
     };
   } catch {
@@ -105,6 +107,13 @@ export function setSfxEnabledPreference(sfxOn) {
 export function markTipShown(tipKey) {
   const data = loadSaveData();
   data.tips = { ...(data.tips || {}), [tipKey]: true };
+  saveSaveData(data);
+  return data;
+}
+
+export function markColdOpenDone() {
+  const data = loadSaveData();
+  data.coldOpenDone = true;
   saveSaveData(data);
   return data;
 }

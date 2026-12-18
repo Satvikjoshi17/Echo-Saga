@@ -8,6 +8,7 @@ import {
   PHYSICS,
   ANIM_STATES
 } from '../config.js';
+import { FEATURES } from '../config/features.js';
 import { LEVELS } from '../core/levels.js';
 import { parseLevel } from '../core/LevelParser.js';
 import { ChapterManager } from '../core/ChapterManager.js';
@@ -18,17 +19,21 @@ import { LevelRenderer } from '../render/LevelRenderer.js';
 import { ActorSprites } from '../render/ActorSprites.js';
 import { Effects, ParallaxBackground } from '../render/Effects.js';
 import { RewindFx } from '../render/RewindFx.js';
+import { CameraDirector } from '../render/CameraDirector.js';
+import { KeyGlyph } from '../render/KeyGlyph.js';
 import { InputController } from '../systems/Input.js';
 import { audioSynth } from '../systems/AudioSynth.js';
 import { musicEngine } from '../systems/MusicEngine.js';
 import { echoAudio } from '../systems/EchoAudio.js';
 import { Diagnostics } from '../systems/Diagnostics.js';
+import { ColdOpenDirector } from '../systems/ColdOpenDirector.js';
 import {
   loadSaveData,
   recordLevelClear,
   setMutedPreference,
   setMusicEnabledPreference,
-  markTipShown
+  markTipShown,
+  markColdOpenDone
 } from '../systems/Storage.js';
 
 export default class GameScene extends Phaser.Scene {
@@ -38,6 +43,8 @@ export default class GameScene extends Phaser.Scene {
 
   init(data) {
     this.levelIndex = typeof data?.levelIndex === 'number' ? data.levelIndex : 0;
+    this.coldOpenMode = Boolean(data?.coldOpen);
+    this.showChapterCard = Boolean(data?.showChapterCard);
   }
 
   create() {
@@ -60,6 +67,11 @@ export default class GameScene extends Phaser.Scene {
     this.actorSprites = new ActorSprites(this);
     this.effects = new Effects(this);
     this.rewindFx = new RewindFx(this, this.parsedLevel);
+    this.cameraDirector = new CameraDirector(this);
+    this.keyGlyph = new KeyGlyph(this);
+    this.coldOpen = new ColdOpenDirector(
+      Boolean(this.coldOpenMode && this.levelIndex === 0 && FEATURES.coldOpen)
+    );
     this.inputController = new InputController(this);
 
     this.hudEmitter = new Phaser.Events.EventEmitter();
@@ -67,8 +79,19 @@ export default class GameScene extends Phaser.Scene {
       parsedLevel: this.parsedLevel,
       maxChapters: this.chapterManager.maxChapters,
       emitter: this.hudEmitter,
-      inputController: this.inputController
+      inputController: this.inputController,
+      coldOpen: this.coldOpen.enabled,
+      showChapterCard: this.showChapterCard
     });
+
+    if (this.coldOpen.isZoomedPhase() && !this.effects.reduceEffects) {
+      this.cameraDirector.pushIn(
+        this.parsedLevel.spawn.x + PHYSICS.playerBox.w / 2,
+        this.parsedLevel.spawn.y + PHYSICS.playerBox.h / 2,
+        1.6,
+        0
+      );
+    }
 
     this.accumulator = 0;
     this.transitioning = false;
@@ -76,6 +99,7 @@ export default class GameScene extends Phaser.Scene {
     this._rewindTapSkip = false;
     this._lastEmittedInputMode = null;
     this._audioStartedThisChapter = false;
+    this.idleTicks = 0;
     this.chapterInputLogs = [];
     this.currentInputLog = new InputLog(Math.max(256, this.chapterManager.simulation.maxLoopTicks + 16));
     this.diagnostics = new Diagnostics(this, () => ({
@@ -290,6 +314,19 @@ export default class GameScene extends Phaser.Scene {
     this.actorSprites.syncEchoes(mgr.echoes, sim.tickCount, true, this._echoSyncOpts);
     this._landedOnEchoVisual = false;
 
+    if (this.coldOpen.isZoomedPhase() && !this.effects.reduceEffects) {
+      this.cameraDirector.followTarget(
+        sim.hero.x + PHYSICS.playerBox.w / 2,
+        sim.hero.y + PHYSICS.playerBox.h / 2,
+        0.14
+      );
+    }
+    this.keyGlyph.update(
+      sim.hero.x + PHYSICS.playerBox.w / 2,
+      sim.hero.y - 24,
+      dtSec
+    );
+
     const snap = this._hudSnapshot;
     snap.chapterNumber = mgr.chapterNumber;
     snap.echoes = mgr.echoes;
@@ -314,6 +351,11 @@ export default class GameScene extends Phaser.Scene {
     const cx = sim.hero.x + PHYSICS.playerBox.w / 2;
     const cy = sim.hero.y + PHYSICS.playerBox.h / 2;
 
+    const coWin = this.coldOpen.onLevelCleared(this.parsedLevel.id);
+    if (this.parsedLevel.id === 1) {
+      markColdOpenDone();
+    }
+
     musicEngine.stopForRewind();
     recordLevelClear(this.parsedLevel.id, res.stars, res.chaptersUsed, LEVELS.length);
     audioSynth.play('exit');
@@ -328,7 +370,8 @@ export default class GameScene extends Phaser.Scene {
         parsedLevel: this.parsedLevel,
         recordings: this.chapterManager.completedRecordings,
         chaptersUsed: res.chaptersUsed,
-        stars: res.stars
+        stars: res.stars,
+        coldOpenAutoAdvance: Boolean(coWin && coWin.action === 'auto_directors_cut')
       });
     });
   }
@@ -423,7 +466,17 @@ export default class GameScene extends Phaser.Scene {
         echoAudio.resetForChapter(mgr.echoes);
         this._syncVisuals(0);
         this._emitChapterStartEffects(false);
-        this._maybeShowFirstMusicTip();
+        const rev = this.coldOpen.onRewindFinished();
+        if (rev && rev.action === 'reveal_room') {
+          if (!this.effects.reduceEffects) {
+            this.cameraDirector.pullBack(900);
+          } else {
+            this.cameraDirector.reset();
+          }
+          this.hudEmitter.emit('hud:caption', 'Your past self holds the way open.');
+        } else {
+          this._maybeShowFirstMusicTip();
+        }
       }
       return;
     }
@@ -453,6 +506,35 @@ export default class GameScene extends Phaser.Scene {
         echoAudio.syncRiding(sim, musicEngine);
         if (sim.tickCount % 6 === 0) {
           musicEngine.setBrightness(this._computeBrightness());
+        }
+
+        const coPlate = this.coldOpen.onPlateTick(sim.platePressed[0] === 1, mgr.chapterNumber);
+        if (coPlate && coPlate.action === 'show_commit_hint') {
+          const isTouch = this.inputController.lastInputMode === 'touch';
+          this.keyGlyph.show(isTouch ? 'ECHO' : 'ENTER');
+          this.hudEmitter.emit(
+            'hud:caption',
+            isTouch ? 'Tap ECHO to write this chapter' : 'Press ENTER to write this chapter'
+          );
+        }
+
+        // Idle 4s (240 ticks) escalation: pulse the relevant unpressed plate/pad or exit
+        const activeMove = inp.held.left || inp.held.right || inp.held.jump || inp.pressed.jump;
+        if (activeMove || sim.platePressed[0] === 1) {
+          this.idleTicks = 0;
+        } else {
+          this.idleTicks++;
+          if (this.idleTicks === 240) {
+            const p0 = this.parsedLevel.plates[0];
+            const pad0 = this.parsedLevel.pads[0];
+            if (p0 && sim.platePressed[0] === 0) {
+              this.effects.playPlateSparkle(p0.tiles[0].col * 40 + 20, p0.tiles[0].row * 40 + 30);
+            } else if (pad0 && sim.padActive[0] === 0) {
+              this.effects.playPlateSparkle(pad0.tiles[0].col * 40 + 20, pad0.tiles[0].row * 40 + 30);
+            } else {
+              this.effects.playPlateSparkle(this.parsedLevel.exit.x + 20, this.parsedLevel.exit.y + 20);
+            }
+          }
         }
 
         if (ev.jumped) {
@@ -525,6 +607,8 @@ export default class GameScene extends Phaser.Scene {
         audioSynth.play('death');
         this.effects.playDeath(heroX, heroY);
       } else if (res.event === 'committed' || res.event === 'auto_committed') {
+        this.keyGlyph.hide();
+        this.coldOpen.onCommitStarted();
         this.chapterInputLogs.push(this.currentInputLog.encode());
         this.currentInputLog.clear();
         const spawnX = this.parsedLevel.spawn.x + PHYSICS.playerBox.w / 2;
@@ -654,6 +738,10 @@ export default class GameScene extends Phaser.Scene {
     if (this.diagnostics) {
       this.diagnostics.destroy();
       this.diagnostics = null;
+    }
+    if (this.keyGlyph) {
+      this.keyGlyph.destroy();
+      this.keyGlyph = null;
     }
     if (this.rewindFx) {
       this.rewindFx.destroy();
