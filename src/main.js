@@ -98,6 +98,20 @@ if (typeof window !== 'undefined' && game) {
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', refreshScale);
   }
+
+  game.events.once(Phaser.Core.Events.READY, () => {
+    const canvas = game.canvas;
+    if (!canvas) return;
+    canvas.addEventListener('webglcontextlost', (ev) => {
+      ev.preventDefault();
+      console.warn('WebGL context lost — awaiting restore.');
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      if (game && game.scale) {
+        game.scale.refresh();
+      }
+    });
+  });
 }
 
 export default game;

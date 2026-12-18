@@ -25,8 +25,5 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run unit tests
-        run: npm test
-
-      - name: Build static bundle
-        run: npm run build
+      - name: Run full verification suite (tests, build, bundle budget, 9-level solver)
+        run: npm run verify
