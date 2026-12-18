@@ -3,14 +3,21 @@ import { AUDIO } from '../config.js';
 const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 1046.5];
 
 /**
- * Zero-asset Web Audio API synthesizer for all Echo Saga sound effects.
+ * Zero-asset Web Audio API synthesizer for all Echo Saga sound effects
+ * plus shared audio routing graph (sfxGain + musicGain -> compressor -> masterGain -> destination).
  */
 export class AudioSynth {
   constructor() {
     this.ctx = null;
     this.master = null;
+    this.compressor = null;
+    this.sfxGain = null;
+    this.musicGain = null;
+    this.captureNode = null;
     this.noiseBuffer = null;
     this.muted = false;
+    this.sfxEnabled = true;
+    this._hiddenSuspended = false;
   }
 
   _ensureContext() {
@@ -25,6 +32,26 @@ export class AudioSynth {
       this.master.gain.value = this.muted ? 0 : AUDIO.masterGain;
       this.master.connect(this.ctx.destination);
 
+      if (typeof this.ctx.createDynamicsCompressor === 'function') {
+        this.compressor = this.ctx.createDynamicsCompressor();
+        this.compressor.threshold.value = -14;
+        this.compressor.knee.value = 24;
+        this.compressor.ratio.value = 4;
+        this.compressor.attack.value = 0.003;
+        this.compressor.release.value = 0.25;
+        this.compressor.connect(this.master);
+      } else {
+        this.compressor = this.master;
+      }
+
+      this.sfxGain = this.ctx.createGain();
+      this.sfxGain.gain.value = this.sfxEnabled ? 1 : 0;
+      this.sfxGain.connect(this.compressor);
+
+      this.musicGain = this.ctx.createGain();
+      this.musicGain.gain.value = 1;
+      this.musicGain.connect(this.compressor);
+
       const sampleRate = this.ctx.sampleRate;
       const length = Math.floor(sampleRate * 0.4);
       this.noiseBuffer = this.ctx.createBuffer(1, length, sampleRate);
@@ -38,13 +65,72 @@ export class AudioSynth {
       return true;
     } catch {
       this.ctx = null;
+      this.master = null;
+      this.compressor = null;
+      this.sfxGain = null;
+      this.musicGain = null;
       return false;
     }
   }
 
+  getContext() {
+    this._ensureContext();
+    return this.ctx;
+  }
+
+  getSfxBus() {
+    this._ensureContext();
+    return this.sfxGain;
+  }
+
+  getMusicBus() {
+    this._ensureContext();
+    return this.musicGain;
+  }
+
+  getNoiseBuffer() {
+    this._ensureContext();
+    return this.noiseBuffer;
+  }
+
+  getCaptureNode() {
+    if (!this._ensureContext()) return null;
+    if (
+      !this.captureNode &&
+      this.ctx &&
+      this.master &&
+      typeof this.ctx.createMediaStreamDestination === 'function'
+    ) {
+      try {
+        this.captureNode = this.ctx.createMediaStreamDestination();
+        this.master.connect(this.captureNode);
+      } catch {
+        this.captureNode = null;
+      }
+    }
+    return this.captureNode;
+  }
+
   resume() {
     if (!this._ensureContext()) return;
-    if (this.ctx.state === 'suspended') {
+    this._hiddenSuspended = false;
+    if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
+  suspendOnHidden() {
+    if (!this.ctx || typeof this.ctx.suspend !== 'function') return;
+    if (this.ctx.state === 'running') {
+      this._hiddenSuspended = true;
+      this.ctx.suspend().catch(() => {});
+    }
+  }
+
+  resumeOnVisible() {
+    if (!this.ctx || typeof this.ctx.resume !== 'function') return;
+    if (this._hiddenSuspended || this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
+      this._hiddenSuspended = false;
       this.ctx.resume().catch(() => {});
     }
   }
@@ -58,13 +144,23 @@ export class AudioSynth {
     }
   }
 
+  setSfxEnabled(enabled) {
+    this.sfxEnabled = Boolean(enabled);
+    if (this.ctx && this.sfxGain) {
+      const now = this.ctx.currentTime;
+      this.sfxGain.gain.cancelScheduledValues(now);
+      this.sfxGain.gain.setValueAtTime(this.sfxEnabled ? 1 : 0, now);
+    }
+  }
+
   _tone(type, startFreq, endFreq, durationSec, gainPeak = 0.25, delaySec = 0, filterFreq = 0) {
-    if (!this.ctx || !this.master) return;
+    if (!this.ctx || !this.sfxGain) return;
     const t0 = this.ctx.currentTime + delaySec;
     const t1 = t0 + durationSec;
 
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
+    let filter = null;
 
     osc.type = type;
     osc.frequency.setValueAtTime(Math.max(20, startFreq), t0);
@@ -77,7 +173,7 @@ export class AudioSynth {
     gain.gain.exponentialRampToValueAtTime(0.0001, t1);
 
     if (filterFreq > 0) {
-      const filter = this.ctx.createBiquadFilter();
+      filter = this.ctx.createBiquadFilter();
       filter.type = 'lowpass';
       filter.frequency.setValueAtTime(filterFreq, t0);
       osc.connect(filter);
@@ -86,13 +182,22 @@ export class AudioSynth {
       osc.connect(gain);
     }
 
-    gain.connect(this.master);
+    gain.connect(this.sfxGain);
+    osc.onended = () => {
+      try {
+        osc.disconnect();
+        if (filter) filter.disconnect();
+        gain.disconnect();
+      } catch {
+        // Ignore cleanup errors on already-stopped contexts.
+      }
+    };
     osc.start(t0);
     osc.stop(t1 + 0.01);
   }
 
   _noise(durationSec, startFilterHz, endFilterHz, gainPeak = 0.22, delaySec = 0) {
-    if (!this.ctx || !this.master || !this.noiseBuffer) return;
+    if (!this.ctx || !this.sfxGain || !this.noiseBuffer) return;
     const t0 = this.ctx.currentTime + delaySec;
     const t1 = t0 + durationSec;
 
@@ -113,16 +218,101 @@ export class AudioSynth {
 
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(this.master);
+    gain.connect(this.sfxGain);
 
+    src.onended = () => {
+      try {
+        src.disconnect();
+        filter.disconnect();
+        gain.disconnect();
+      } catch {
+        // Ignore cleanup errors.
+      }
+    };
     src.start(t0);
     src.stop(t1 + 0.01);
   }
 
+  playRewind(durationSeconds = 0.6) {
+    if (this.muted || !this.sfxEnabled) return;
+    if (!this._ensureContext() || !this.ctx || !this.sfxGain) return;
+    if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
+      this.ctx.resume().catch(() => {});
+    }
+
+    const dur = Math.max(0.1, durationSeconds);
+    const t0 = this.ctx.currentTime;
+    const t1 = t0 + dur;
+
+    // Band-passed noise sweep rising from 300 -> 3000 Hz
+    if (this.noiseBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      src.loop = true;
+
+      const bandpass = this.ctx.createBiquadFilter();
+      bandpass.type = 'bandpass';
+      bandpass.Q.value = 1.6;
+      bandpass.frequency.setValueAtTime(300, t0);
+      bandpass.frequency.exponentialRampToValueAtTime(3000, t1);
+
+      const nGain = this.ctx.createGain();
+      nGain.gain.setValueAtTime(0.0001, t0);
+      nGain.gain.linearRampToValueAtTime(0.06, t0 + Math.min(0.03, dur * 0.2));
+      nGain.gain.exponentialRampToValueAtTime(0.0001, t1);
+
+      src.connect(bandpass);
+      bandpass.connect(nGain);
+      nGain.connect(this.sfxGain);
+      src.onended = () => {
+        try {
+          src.disconnect();
+          bandpass.disconnect();
+          nGain.disconnect();
+        } catch {
+          // Ignore cleanup errors.
+        }
+      };
+      src.start(t0);
+      src.stop(t1 + 0.01);
+    }
+
+    // Sawtooth tape-stop sweep from 400 -> 60 Hz
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(400, t0);
+    osc.frequency.exponentialRampToValueAtTime(60, t1);
+
+    const lowpass = this.ctx.createBiquadFilter();
+    lowpass.type = 'lowpass';
+    lowpass.frequency.setValueAtTime(1400, t0);
+    lowpass.frequency.exponentialRampToValueAtTime(320, t1);
+
+    const oGain = this.ctx.createGain();
+    oGain.gain.setValueAtTime(0.0001, t0);
+    oGain.gain.linearRampToValueAtTime(0.06, t0 + Math.min(0.025, dur * 0.2));
+    oGain.gain.exponentialRampToValueAtTime(0.0001, t1);
+
+    osc.connect(lowpass);
+    lowpass.connect(oGain);
+    oGain.connect(this.sfxGain);
+    osc.onended = () => {
+      try {
+        osc.disconnect();
+        lowpass.disconnect();
+        oGain.disconnect();
+      } catch {
+        // Ignore cleanup errors.
+      }
+    };
+    osc.start(t0);
+    osc.stop(t1 + 0.01);
+  }
+
   play(effect, param = 0) {
-    if (this.muted) return;
+    if (this.muted || !this.sfxEnabled) return;
     if (!this._ensureContext()) return;
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
       this.ctx.resume().catch(() => {});
     }
 
