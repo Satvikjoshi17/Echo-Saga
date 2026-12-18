@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { CANVAS_WIDTH, CANVAS_HEIGHT, PALETTE, FONT_FAMILY } from '../config.js';
+import { LEVELS } from '../core/levels.js';
 import { audioSynth } from '../systems/AudioSynth.js';
 import { musicEngine } from '../systems/MusicEngine.js';
 import {
@@ -42,63 +43,136 @@ export default class PauseScene extends Phaser.Scene {
     this.reduceEffects = Boolean(this.registry.get('reduceEffects') ?? save.reduceEffects);
     this.highContrast = Boolean(this.registry.get('highContrast') ?? save.highContrast);
 
+    const currentLevel = LEVELS[this.levelIndex] || LEVELS[0];
+
+    // Dim backdrop blocking clicks
     this.add
-      .rectangle(cx, cy, CANVAS_WIDTH, CANVAS_HEIGHT, hexToInt(PALETTE.bgDeep), 0.78)
+      .rectangle(cx, cy, CANVAS_WIDTH, CANVAS_HEIGHT, 0x050718, 0.8)
       .setInteractive();
 
+    // Two-column architectural Pause Modal
+    const panelW = 696;
+    const panelH = 492;
     this.add
-      .rectangle(cx, cy, 480, 580, hexToInt(PALETTE.bgMid), 0.96)
-      .setStrokeStyle(3, hexToInt(PALETTE.cyan), 0.9);
+      .rectangle(cx, cy, panelW, panelH, hexToInt(PALETTE.bgMid), 0.96)
+      .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.9);
+    this.add
+      .rectangle(cx, cy, panelW - 14, panelH - 14)
+      .setStrokeStyle(1, hexToInt(PALETTE.cyan), 0.25);
+
+    // Corner rivets
+    for (const [rx, ry] of [
+      [cx - panelW / 2 + 12, cy - panelH / 2 + 12],
+      [cx + panelW / 2 - 12, cy - panelH / 2 + 12],
+      [cx - panelW / 2 + 12, cy + panelH / 2 - 12],
+      [cx + panelW / 2 - 12, cy + panelH / 2 - 12]
+    ]) {
+      this.add.rectangle(rx, ry, 5, 5, hexToInt(PALETTE.orange), 0.9);
+    }
 
     this.add
-      .text(cx, cy - 248, 'PAUSED', {
+      .text(cx, cy - 208, 'PAUSED', {
         fontFamily: FONT_FAMILY,
-        fontSize: '26px',
+        fontSize: '24px',
         color: PALETTE.orange,
         stroke: PALETTE.white,
         strokeThickness: 3
       })
       .setOrigin(0.5);
 
-    const specs = [
-      { label: 'RESUME', action: () => this._resumeGame() },
-      { label: 'RESTART LEVEL', action: () => this._restartLevel() },
-      { label: 'LEVEL SELECT', action: () => this._goLevelSelect() },
-      { label: 'HOME (TITLE)', action: () => this._goHome() },
+    this.add
+      .text(
+        cx,
+        cy - 178,
+        `LVL ${String(currentLevel.id).padStart(2, '0')} — ${currentLevel.name.toUpperCase()}`,
+        {
+          fontFamily: FONT_FAMILY,
+          fontSize: '9px',
+          color: PALETTE.cyan
+        }
+      )
+      .setOrigin(0.5);
+
+    // Vertical divider between Navigation & Settings columns
+    this.add.rectangle(cx, cy + 8, 1.5, 316, hexToInt(PALETTE.cyan), 0.28);
+
+    const leftX = cx - 166;
+    const rightX = cx + 166;
+    const headerY = cy - 134;
+
+    this.add
+      .text(leftX, headerY, 'CHRONICLE', {
+        fontFamily: FONT_FAMILY,
+        fontSize: '10px',
+        color: PALETTE.orange
+      })
+      .setOrigin(0.5);
+    this.add
+      .text(rightX, headerY, 'AUDIO & ACCESSIBILITY', {
+        fontFamily: FONT_FAMILY,
+        fontSize: '10px',
+        color: PALETTE.cyan
+      })
+      .setOrigin(0.5);
+
+    const navSpecs = [
+      { label: '▶  RESUME', action: () => this._resumeGame() },
+      { label: '↻  RESTART LEVEL', action: () => this._restartLevel() },
+      { label: '❖  LEVEL SELECT', action: () => this._goLevelSelect() },
+      { label: '⌂  HOME (TITLE)', action: () => this._goHome() },
       ...(this.levelIndex !== 6
-        ? [{ label: 'TRY HARD-LIGHT (LVL 7)', action: () => this._goHardLightShowcase() }]
-        : []),
-      { label: () => `SOUND (ALL): ${this.muted ? 'OFF' : 'ON'}`, action: () => this._toggleMute() },
-      { label: () => `MUSIC (N): ${this.musicOn ? 'ON' : 'OFF'}`, action: () => this._toggleMusic() },
-      { label: () => `SFX: ${this.sfxOn ? 'ON' : 'OFF'}`, action: () => this._toggleSfx() },
+        ? [
+            {
+              label: '★  HARD-LIGHT (LVL 7)',
+              accent: PALETTE.cyan,
+              action: () => this._goHardLightShowcase()
+            }
+          ]
+        : [])
+    ];
+
+    const toggleSpecs = [
+      { key: 'SOUND', label: 'SOUND (M)', value: () => !this.muted, action: () => this._toggleMute() },
+      { key: 'MUSIC', label: 'MUSIC (N)', value: () => this.musicOn, action: () => this._toggleMusic() },
+      { key: 'SFX', label: 'SFX', value: () => this.sfxOn, action: () => this._toggleSfx() },
       {
-        label: () => `REDUCE EFFECTS: ${this.reduceEffects ? 'ON' : 'OFF'}`,
+        key: 'REDUCE',
+        label: 'REDUCE FX',
+        value: () => this.reduceEffects,
         action: () => this._toggleReduceEffects()
       },
       {
-        label: () => `HIGH CONTRAST: ${this.highContrast ? 'ON' : 'OFF'}`,
+        key: 'CONTRAST',
+        label: 'HIGH CONTRAST',
+        value: () => this.highContrast,
         action: () => this._toggleHighContrast()
       }
     ];
 
-    this.selectedIdx = 0;
     this.items = [];
-    const startY = cy - 188;
-    const gapY = 40;
+    this.navCount = navSpecs.length;
+    this.toggleCount = toggleSpecs.length;
+    this.selectedIdx = 0;
 
-    specs.forEach((spec, idx) => {
-      const y = startY + idx * gapY;
+    const startY = cy - 92;
+    const gapY = 52;
+    const cardW = 294;
+    const cardH = 40;
+
+    // Left Column: Navigation Buttons
+    navSpecs.forEach((spec, rowIdx) => {
+      const idx = this.items.length;
+      const y = startY + rowIdx * gapY;
       const box = this.add
-        .rectangle(cx, y, 396, 34, hexToInt(PALETTE.bgDeep), 0.94)
-        .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.65)
+        .rectangle(leftX, y, cardW, cardH, hexToInt(PALETTE.bgDeep), 0.94)
+        .setStrokeStyle(2, hexToInt(spec.accent || PALETTE.cyan), 0.65)
         .setInteractive({ useHandCursor: true });
 
-      const labelText = typeof spec.label === 'function' ? spec.label() : spec.label;
       const txt = this.add
-        .text(cx, y, labelText, {
+        .text(leftX, y, spec.label, {
           fontFamily: FONT_FAMILY,
-          fontSize: '12px',
-          color: PALETTE.white
+          fontSize: '10px',
+          color: spec.accent || PALETTE.white
         })
         .setOrigin(0.5);
 
@@ -115,11 +189,55 @@ export default class PauseScene extends Phaser.Scene {
         spec.action();
       });
 
-      this.items.push({ box, txt, spec });
+      this.items.push({ box, txt, spec, col: 0, row: rowIdx, pillBox: null, pillTxt: null });
+    });
+
+    // Right Column: Toggle Rows with ON/OFF Pills
+    toggleSpecs.forEach((spec, rowIdx) => {
+      const idx = this.items.length;
+      const y = startY + rowIdx * gapY;
+      const box = this.add
+        .rectangle(rightX, y, cardW, cardH, hexToInt(PALETTE.bgDeep), 0.94)
+        .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.55)
+        .setInteractive({ useHandCursor: true });
+
+      const txt = this.add
+        .text(rightX - cardW / 2 + 14, y, spec.label, {
+          fontFamily: FONT_FAMILY,
+          fontSize: '10px',
+          color: PALETTE.white
+        })
+        .setOrigin(0, 0.5);
+
+      const pillBox = this.add
+        .rectangle(rightX + cardW / 2 - 38, y, 54, 24, hexToInt(PALETTE.bgMid), 0.98)
+        .setStrokeStyle(1.5, hexToInt(PALETTE.cyan), 0.8);
+      const pillTxt = this.add
+        .text(rightX + cardW / 2 - 38, y, '', {
+          fontFamily: FONT_FAMILY,
+          fontSize: '9px',
+          color: PALETTE.cyan
+        })
+        .setOrigin(0.5);
+
+      box.on('pointerover', () => {
+        if (this.selectedIdx !== idx) {
+          this.selectedIdx = idx;
+          audioSynth.playHover();
+          this._refresh();
+        }
+      });
+      box.on('pointerdown', () => {
+        audioSynth.resume();
+        audioSynth.play('ui_click');
+        spec.action();
+      });
+
+      this.items.push({ box, txt, spec, col: 1, row: rowIdx, pillBox, pillTxt });
     });
 
     this.add
-      .text(cx, cy + 258, 'ESC / P: RESUME   M: MUTE   N: MUSIC', {
+      .text(cx, cy + 206, 'ARROWS: NAVIGATE   ENTER/SPACE: SELECT   ESC / P: RESUME', {
         fontFamily: FONT_FAMILY,
         fontSize: '9px',
         color: PALETTE.cyan
@@ -131,16 +249,30 @@ export default class PauseScene extends Phaser.Scene {
     this._onKeyDown = (event) => {
       audioSynth.resume();
       const k = event.key;
+      const cur = this.items[this.selectedIdx];
+
       if (k === 'Escape' || k === 'p' || k === 'P') {
         audioSynth.play('ui_click');
         this._resumeGame();
       } else if (k === 'ArrowUp' || k === 'w' || k === 'W') {
-        this.selectedIdx = (this.selectedIdx + this.items.length - 1) % this.items.length;
-        audioSynth.play('ui_click');
+        const count = cur.col === 0 ? this.navCount : this.toggleCount;
+        const base = cur.col === 0 ? 0 : this.navCount;
+        this.selectedIdx = base + ((cur.row + count - 1) % count);
+        audioSynth.playHover();
         this._refresh();
       } else if (k === 'ArrowDown' || k === 's' || k === 'S') {
-        this.selectedIdx = (this.selectedIdx + 1) % this.items.length;
-        audioSynth.play('ui_click');
+        const count = cur.col === 0 ? this.navCount : this.toggleCount;
+        const base = cur.col === 0 ? 0 : this.navCount;
+        this.selectedIdx = base + ((cur.row + 1) % count);
+        audioSynth.playHover();
+        this._refresh();
+      } else if (k === 'ArrowLeft' || k === 'a' || k === 'A' || k === 'ArrowRight' || k === 'd' || k === 'D') {
+        if (cur.col === 0) {
+          this.selectedIdx = this.navCount + Math.min(this.toggleCount - 1, cur.row);
+        } else {
+          this.selectedIdx = Math.min(this.navCount - 1, cur.row);
+        }
+        audioSynth.playHover();
         this._refresh();
       } else if (k === 'm' || k === 'M') {
         this._toggleMute();
@@ -213,18 +345,13 @@ export default class PauseScene extends Phaser.Scene {
     this.scene.start('GameScene', { levelIndex: 6 });
   }
 
-  _refreshLabel(prefix) {
-    const found = this.items.find((it) => typeof it.spec.label === 'function' && it.spec.label().startsWith(prefix));
-    if (found) found.txt.setText(found.spec.label());
-  }
-
   _toggleMute() {
     this.muted = !this.muted;
     this.registry.set('muted', this.muted);
     audioSynth.setMuted(this.muted);
     setMutedPreference(this.muted);
     if (!this.muted) audioSynth.play('ui_click');
-    this._refreshLabel('SOUND');
+    this._refresh();
     if (this.onAudioPrefsChangedCallback) this.onAudioPrefsChangedCallback();
   }
 
@@ -233,7 +360,7 @@ export default class PauseScene extends Phaser.Scene {
     this.registry.set('musicOn', this.musicOn);
     musicEngine.setMusicEnabled(this.musicOn);
     setMusicEnabledPreference(this.musicOn);
-    this._refreshLabel('MUSIC');
+    this._refresh();
     if (this.onAudioPrefsChangedCallback) this.onAudioPrefsChangedCallback();
   }
 
@@ -243,7 +370,7 @@ export default class PauseScene extends Phaser.Scene {
     audioSynth.setSfxEnabled(this.sfxOn);
     setSfxEnabledPreference(this.sfxOn);
     if (this.sfxOn) audioSynth.play('ui_click');
-    this._refreshLabel('SFX');
+    this._refresh();
     if (this.onAudioPrefsChangedCallback) this.onAudioPrefsChangedCallback();
   }
 
@@ -254,7 +381,7 @@ export default class PauseScene extends Phaser.Scene {
     if (this.onReduceEffectsCallback) {
       this.onReduceEffectsCallback(this.reduceEffects);
     }
-    this._refreshLabel('REDUCE EFFECTS');
+    this._refresh();
   }
 
   _toggleHighContrast() {
@@ -264,16 +391,28 @@ export default class PauseScene extends Phaser.Scene {
     if (this.onHighContrastCallback) {
       this.onHighContrastCallback(this.highContrast);
     }
-    this._refreshLabel('HIGH CONTRAST');
+    this._refresh();
   }
 
   _refresh() {
     for (let i = 0; i < this.items.length; i++) {
       const item = this.items[i];
       const active = i === this.selectedIdx;
-      item.box.setStrokeStyle(2, hexToInt(active ? PALETTE.orange : PALETTE.cyan), active ? 1 : 0.65);
+      const baseStroke = item.spec.accent || PALETTE.cyan;
+      item.box.setStrokeStyle(
+        active ? 2.5 : 1.5,
+        hexToInt(active ? PALETTE.orange : baseStroke),
+        active ? 1 : 0.6
+      );
       item.box.setFillStyle(hexToInt(active ? PALETTE.stone : PALETTE.bgDeep), 0.95);
-      item.txt.setColor(active ? PALETTE.orange : PALETTE.white);
+      item.txt.setColor(active ? PALETTE.orange : item.spec.accent || PALETTE.white);
+
+      if (item.pillBox && item.pillTxt && typeof item.spec.value === 'function') {
+        const isOn = item.spec.value();
+        item.pillTxt.setText(isOn ? 'ON' : 'OFF');
+        item.pillTxt.setColor(isOn ? PALETTE.grassTop : '#7a83b5');
+        item.pillBox.setStrokeStyle(1.5, hexToInt(isOn ? PALETTE.grassTop : '#4a5282'), 0.9);
+      }
     }
   }
 }

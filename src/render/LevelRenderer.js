@@ -200,18 +200,38 @@ export class LevelRenderer {
         centerX = tile.x + TILE_SIZE / 2;
       }
 
+      const padRef = door.triggerRefs.find((r) => r.type === 'pad') || null;
+      const isTimedDoor = padRef !== null;
+      const capStroke = isTimedDoor ? 0xff9f1c : hexToInt(PALETTE.cyan);
+
       // Metallic top lintel & bottom threshold caps on door pillars
       const topCap = this.scene.add
-        .rectangle(centerX, minY + 2, 34, 4, hexToInt(PALETTE.stone), 1)
-        .setStrokeStyle(1, hexToInt(PALETTE.cyan), 0.7)
+        .rectangle(centerX, minY + 2, 36, 5, hexToInt(PALETTE.stone), 1)
+        .setStrokeStyle(1.5, capStroke, 0.9)
         .setDepth(32);
       const botCap = this.scene.add
-        .rectangle(centerX, maxY - 2, 34, 4, hexToInt(PALETTE.stone), 1)
-        .setStrokeStyle(1, hexToInt(PALETTE.cyan), 0.7)
+        .rectangle(centerX, maxY - 2, 36, 5, hexToInt(PALETTE.stone), 1)
+        .setStrokeStyle(1.5, capStroke, 0.9)
         .setDepth(32);
       this.objects.push(topCap, botCap);
 
-      const padRef = door.triggerRefs.find((r) => r.type === 'pad') || null;
+      // Central keystone diamond sigil with gate ID (only when locked or pulsed open)
+      const midY = (minY + maxY) / 2;
+      const runeBg = this.scene.add
+        .rectangle(centerX, midY, 18, 18, hexToInt(PALETTE.bgDeep), 0.96)
+        .setStrokeStyle(1.5, isTimedDoor ? 0xff9f1c : hexToInt(PALETTE.cyan), 0.95)
+        .setAngle(45)
+        .setDepth(32);
+      const runeTxt = this.scene.add
+        .text(centerX, midY, String(door.id || 'A').toUpperCase(), {
+          fontFamily: FONT_FAMILY,
+          fontSize: '9px',
+          color: isTimedDoor ? PALETTE.orange : PALETTE.cyan
+        })
+        .setOrigin(0.5)
+        .setDepth(33);
+      this.objects.push(runeBg, runeTxt);
+
       let timerBg = null;
       let timerFill = null;
       if (padRef !== null) {
@@ -231,6 +251,8 @@ export class LevelRenderer {
       this.doorViews.push({
         closedSprites,
         openSprites,
+        runeBg,
+        runeTxt,
         slideProgress: 0, // 0 = closed, 1 = open
         padRef,
         timerBg,
@@ -310,6 +332,11 @@ export class LevelRenderer {
       const scaleY = Math.max(0, 1 - view.slideProgress);
       const visible = scaleY > 0.02;
       const openAlpha = 0.45 + 0.45 * view.slideProgress + 0.08 * Math.sin(this.platePulseTime * 0.8 + d);
+      if (view.runeBg && view.runeTxt) {
+        const runeAlpha = visible ? 0.95 : 0.28;
+        view.runeBg.setAlpha(runeAlpha).setScale(visible ? 1 : 0.78);
+        view.runeTxt.setAlpha(runeAlpha);
+      }
       for (let t = 0; t < view.closedSprites.length; t++) {
         const spr = view.closedSprites[t];
         spr.setVisible(visible);
