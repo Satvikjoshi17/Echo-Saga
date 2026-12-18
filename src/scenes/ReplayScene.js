@@ -24,6 +24,8 @@ import { detectInitialTier } from '../systems/QualityGovernor.js';
 import { audioSynth } from '../systems/AudioSynth.js';
 import { musicEngine } from '../systems/MusicEngine.js';
 import { buildShareText, copyToClipboard } from '../systems/Share.js';
+import { downloadSagaCard } from '../systems/SagaCard.js';
+import { ClipRecorder, isClipRecordingSupported } from '../systems/ClipRecorder.js';
 import { loadSaveData, setMutedPreference, setMusicEnabledPreference } from '../systems/Storage.js';
 
 function hexToInt(hex) {
@@ -112,6 +114,7 @@ export default class ReplayScene extends Phaser.Scene {
     this.loopPauseMs = 0;
     this.starTimers = [];
     this.autoAdvanceTimer = null;
+    this.clipRecorder = new ClipRecorder();
     this._lastNoteStamps = new Float64Array(7);
     this._echoSyncOpts = {
       echoPlatforms: Boolean(this.parsedLevel.echoPlatforms),
@@ -224,15 +227,15 @@ export default class ReplayScene extends Phaser.Scene {
 
   _createSummaryCard() {
     const cx = CANVAS_WIDTH / 2;
-    const cardY = 148;
+    const cardY = 160;
 
     this.add
-      .rectangle(cx, cardY, 720, 206, hexToInt(PALETTE.bgDeep), 0.95)
+      .rectangle(cx, cardY, 760, 242, hexToInt(PALETTE.bgDeep), 0.95)
       .setStrokeStyle(2, hexToInt(PALETTE.orange), 0.95)
       .setDepth(100);
 
     this.add
-      .text(cx, cardY - 76, 'CHAPTER SUMMARY', {
+      .text(cx, cardY - 94, 'CHAPTER SUMMARY', {
         fontFamily: FONT_FAMILY,
         fontSize: '20px',
         color: PALETTE.orange
@@ -243,7 +246,7 @@ export default class ReplayScene extends Phaser.Scene {
     this.add
       .text(
         cx,
-        cardY - 44,
+        cardY - 64,
         `${this.parsedLevel.name} - ${this.chaptersUsed} chapters (par ${this.parsedLevel.par})`,
         {
           fontFamily: FONT_FAMILY,
@@ -259,7 +262,7 @@ export default class ReplayScene extends Phaser.Scene {
     for (let i = 0; i < 3; i++) {
       const earned = i < this.stars;
       const star = this.add
-        .text(cx + (i - 1) * 56, cardY + 2, earned ? '★' : '☆', {
+        .text(cx + (i - 1) * 56, cardY - 22, earned ? '★' : '☆', {
           fontFamily: FONT_FAMILY,
           fontSize: '30px',
           color: earned ? PALETTE.orange : '#4e568a'
@@ -293,7 +296,7 @@ export default class ReplayScene extends Phaser.Scene {
     for (let i = 0; i < layerCount; i++) {
       const nx = cx + (i - (layerCount - 1) / 2) * 26;
       const note = this.add
-        .text(nx, cardY + 33, '♪', {
+        .text(nx, cardY + 10, '♪', {
           fontFamily: FONT_FAMILY,
           fontSize: '12px',
           color: ECHO_COLORS[i % ECHO_COLORS.length]
@@ -304,7 +307,8 @@ export default class ReplayScene extends Phaser.Scene {
     }
 
     const isLastLevel = this.levelIndex >= LEVELS.length - 1;
-    const buttonDefs = [
+    const canRecordClip = isClipRecordingSupported(this.sys?.game?.canvas);
+    const row1Defs = [
       {
         label: isLastLevel ? 'FINISH SAGA' : 'NEXT LEVEL',
         action: () => {
@@ -328,47 +332,66 @@ export default class ReplayScene extends Phaser.Scene {
         action: () => this._handleShare()
       }
     ];
+    const row2Defs = [
+      {
+        label: 'SAVE CARD',
+        action: () => this._handleSaveCard()
+      },
+      {
+        label: () => (this.clipRecorder?.isRecording ? 'STOP CLIP' : canRecordClip ? 'SAVE CLIP' : 'NO CLIP API'),
+        action: () => this._handleSaveClip()
+      }
+    ];
 
     this.selectedBtn = 0;
     this.buttons = [];
     const btnW = 152;
     const btnGap = 16;
-    const totalBtnsW = buttonDefs.length * btnW + (buttonDefs.length - 1) * btnGap;
-    const startBtnX = cx - totalBtnsW / 2 + btnW / 2;
-    const btnY = cardY + 66;
 
-    buttonDefs.forEach((def, idx) => {
-      const bx = startBtnX + idx * (btnW + btnGap);
-      const box = this.add
-        .rectangle(bx, btnY, btnW, 38, hexToInt(PALETTE.bgMid), 0.96)
-        .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.75)
-        .setDepth(101)
-        .setInteractive({ useHandCursor: true });
+    const addButtonRow = (defs, y, width) => {
+      const totalW = defs.length * width + (defs.length - 1) * btnGap;
+      const startX = cx - totalW / 2 + width / 2;
+      defs.forEach((def, idx) => {
+        const globalIdx = this.buttons.length;
+        const bx = startX + idx * (width + btnGap);
+        const box = this.add
+          .rectangle(bx, y, width, 36, hexToInt(PALETTE.bgMid), 0.96)
+          .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.75)
+          .setDepth(101)
+          .setInteractive({ useHandCursor: true });
 
-      const txt = this.add
-        .text(bx, btnY, def.label, {
-          fontFamily: FONT_FAMILY,
-          fontSize: '10px',
-          color: PALETTE.white
-        })
-        .setOrigin(0.5)
-        .setDepth(102);
+        const labelText = typeof def.label === 'function' ? def.label() : def.label;
+        const txt = this.add
+          .text(bx, y, labelText, {
+            fontFamily: FONT_FAMILY,
+            fontSize: '10px',
+            color: PALETTE.white
+          })
+          .setOrigin(0.5)
+          .setDepth(102);
 
-      box.on('pointerover', () => {
-        this.selectedBtn = idx;
-        this._refreshButtons();
+        box.on('pointerover', () => {
+          if (this.selectedBtn !== globalIdx) {
+            this.selectedBtn = globalIdx;
+            audioSynth.playHover();
+            this._refreshButtons();
+          }
+        });
+        box.on('pointerdown', () => {
+          audioSynth.resume();
+          audioSynth.play('ui_click');
+          def.action();
+        });
+
+        this.buttons.push({ box, txt, def });
       });
-      box.on('pointerdown', () => {
-        audioSynth.resume();
-        audioSynth.play('ui_click');
-        def.action();
-      });
+    };
 
-      this.buttons.push({ box, txt, def });
-    });
+    addButtonRow(row1Defs, cardY + 46, btnW);
+    addButtonRow(row2Defs, cardY + 90, 178);
 
     this.shareStatusText = this.add
-      .text(cx, cardY + 118, '', {
+      .text(cx, cardY + 136, '', {
         fontFamily: FONT_FAMILY,
         fontSize: '10px',
         color: PALETTE.grassTop
@@ -379,12 +402,12 @@ export default class ReplayScene extends Phaser.Scene {
     // Showcase nudge after Level 2 so judges can jump directly to Hard-Light (Level 7)
     if (this.parsedLevel.id === 2) {
       const hlBox = this.add
-        .rectangle(cx, cardY + 150, 330, 32, hexToInt(PALETTE.bgDeep), 0.94)
+        .rectangle(cx, cardY + 168, 330, 32, hexToInt(PALETTE.bgDeep), 0.94)
         .setStrokeStyle(1.5, hexToInt(PALETTE.cyan), 0.95)
         .setDepth(102)
         .setInteractive({ useHandCursor: true });
       this.add
-        .text(cx, cardY + 150, 'TRY HARD-LIGHT — LEVEL 7  ▶', {
+        .text(cx, cardY + 168, 'TRY HARD-LIGHT — LEVEL 7  ▶', {
           fontFamily: FONT_FAMILY,
           fontSize: '10px',
           color: PALETTE.cyan
@@ -414,11 +437,19 @@ export default class ReplayScene extends Phaser.Scene {
       const k = event.key;
       if (k === 'ArrowLeft' || k === 'a' || k === 'A') {
         this.selectedBtn = (this.selectedBtn + this.buttons.length - 1) % this.buttons.length;
-        audioSynth.play('ui_click');
+        audioSynth.playHover();
         this._refreshButtons();
       } else if (k === 'ArrowRight' || k === 'd' || k === 'D') {
         this.selectedBtn = (this.selectedBtn + 1) % this.buttons.length;
-        audioSynth.play('ui_click');
+        audioSynth.playHover();
+        this._refreshButtons();
+      } else if (k === 'ArrowDown' || k === 's' || k === 'S') {
+        this.selectedBtn = this.selectedBtn < 4 ? (this.selectedBtn < 2 ? 4 : 5) : this.selectedBtn - 4;
+        audioSynth.playHover();
+        this._refreshButtons();
+      } else if (k === 'ArrowUp' || k === 'w' || k === 'W') {
+        this.selectedBtn = this.selectedBtn >= 4 ? this.selectedBtn - 4 : this.selectedBtn < 2 ? 4 : 5;
+        audioSynth.playHover();
         this._refreshButtons();
       } else if (k === 'Enter' || k === ' ') {
         audioSynth.play('ui_click');
@@ -450,6 +481,59 @@ export default class ReplayScene extends Phaser.Scene {
     this.input.keyboard.on('keydown', this._onKeyDown);
   }
 
+  _handleSaveCard() {
+    const ok = downloadSagaCard({
+      parsedLevel: this.parsedLevel,
+      recordings: this.recordings,
+      chaptersUsed: this.chaptersUsed,
+      stars: this.stars
+    });
+    if (this.shareStatusText && this.shareStatusText.scene) {
+      this.shareStatusText.setColor(ok ? PALETTE.grassTop : PALETTE.danger);
+      this.shareStatusText.setText(ok ? 'DOWNLOADED SAGA CARD (.PNG)!' : 'CARD EXPORT FAILED');
+    }
+  }
+
+  _handleSaveClip() {
+    const canvas = this.sys?.game?.canvas;
+    if (!this.clipRecorder) return;
+
+    if (this.clipRecorder.isRecording) {
+      this.clipRecorder.stop();
+      this._refreshButtons();
+      return;
+    }
+
+    if (!isClipRecordingSupported(canvas)) {
+      if (this.shareStatusText && this.shareStatusText.scene) {
+        this.shareStatusText.setColor(PALETTE.danger);
+        this.shareStatusText.setText('WEBM RECORDING NOT SUPPORTED IN THIS BROWSER');
+      }
+      return;
+    }
+
+    const lvlNum = String(this.parsedLevel.id).padStart(2, '0');
+    const loopMs = Math.min(18000, Math.max(3000, (this.parsedLevel.loopSeconds || 8) * 1000 + 800));
+    this.playback.reset();
+    const started = this.clipRecorder.start(canvas, {
+      filename: `echo-saga-replay-lvl-${lvlNum}.webm`,
+      maxDurationMs: loopMs,
+      onComplete: (saved) => {
+        if (!this.scene || !this.scene.isActive('ReplayScene')) return;
+        this._refreshButtons();
+        if (this.shareStatusText && this.shareStatusText.scene) {
+          this.shareStatusText.setColor(saved ? PALETTE.grassTop : PALETTE.danger);
+          this.shareStatusText.setText(saved ? 'DOWNLOADED REPLAY CLIP (.WEBM)!' : 'CLIP EXPORT FAILED');
+        }
+      }
+    });
+    this._refreshButtons();
+    if (this.shareStatusText && this.shareStatusText.scene) {
+      this.shareStatusText.setColor(started ? PALETTE.cyan : PALETTE.danger);
+      this.shareStatusText.setText(started ? 'RECORDING REPLAY CLIP...' : 'COULD NOT START CLIP RECORDING');
+    }
+  }
+
   async _handleShare() {
     const shareText = buildShareText({
       levelNumber: this.parsedLevel.id,
@@ -460,6 +544,7 @@ export default class ReplayScene extends Phaser.Scene {
     });
     const ok = await copyToClipboard(shareText);
     if (this.shareStatusText && this.shareStatusText.scene) {
+      this.shareStatusText.setColor(ok ? PALETTE.grassTop : PALETTE.danger);
       this.shareStatusText.setText(ok ? 'COPIED SHARE CARD TO CLIPBOARD!' : 'COPY FAILED - TRY MANUAL');
     }
   }
@@ -468,6 +553,8 @@ export default class ReplayScene extends Phaser.Scene {
     for (let i = 0; i < this.buttons.length; i++) {
       const b = this.buttons[i];
       const active = i === this.selectedBtn;
+      const labelText = typeof b.def.label === 'function' ? b.def.label() : b.def.label;
+      b.txt.setText(labelText);
       b.box.setStrokeStyle(2, hexToInt(active ? PALETTE.orange : PALETTE.cyan), active ? 1 : 0.65);
       b.box.setFillStyle(hexToInt(active ? PALETTE.stone : PALETTE.bgMid), 0.96);
       b.txt.setColor(active ? PALETTE.orange : PALETTE.white);
@@ -555,6 +642,10 @@ export default class ReplayScene extends Phaser.Scene {
 
   cleanup() {
     musicEngine.stopForRewind();
+    if (this.clipRecorder) {
+      this.clipRecorder.destroy();
+      this.clipRecorder = null;
+    }
     if (this.input.keyboard && this._onKeyDown) {
       this.input.keyboard.off('keydown', this._onKeyDown);
       this._onKeyDown = null;
