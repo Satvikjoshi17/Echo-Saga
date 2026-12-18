@@ -9,13 +9,18 @@ import {
   ECHO_COLORS,
   FONT_FAMILY
 } from '../config.js';
+import { FEATURES } from '../config/features.js';
 import { LEVELS } from '../core/levels.js';
 import { parseLevel } from '../core/LevelParser.js';
 import { Playback } from '../core/Playback.js';
 import { toRoman } from '../core/ChapterManager.js';
+import { analyzeDirectorsCut, directorsCutActive, letterboxBarHeight } from '../core/DirectorsCut.js';
 import { LevelRenderer } from '../render/LevelRenderer.js';
 import { ActorSprites } from '../render/ActorSprites.js';
 import { ParallaxBackground } from '../render/Effects.js';
+import { Backdrop } from '../render/Backdrop.js';
+import { Lighting } from '../render/Lighting.js';
+import { detectInitialTier } from '../systems/QualityGovernor.js';
 import { audioSynth } from '../systems/AudioSynth.js';
 import { musicEngine } from '../systems/MusicEngine.js';
 import { buildShareText, copyToClipboard } from '../systems/Share.js';
@@ -47,10 +52,61 @@ export default class ReplayScene extends Phaser.Scene {
   create() {
     this.cameras.main.setBackgroundColor(PALETTE.bgDeep);
 
+    const save = loadSaveData();
+    const isMobile =
+      typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '');
+    const hw = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 8 : 8;
+    const qualityOverride =
+      FEATURES.qualityOverride !== undefined && FEATURES.qualityOverride !== null
+        ? Number(FEATURES.qualityOverride)
+        : null;
+    const tier = detectInitialTier({
+      isMobile,
+      hardwareConcurrency: hw,
+      qualityOverride: Number.isFinite(qualityOverride) ? qualityOverride : null
+    });
+
     this.playback = new Playback(this.parsedLevel, this.recordings);
-    this.parallax = new ParallaxBackground(this);
+    this.parallax = FEATURES.backdrops
+      ? new Backdrop(this, this.parsedLevel.act || 1, { tier })
+      : new ParallaxBackground(this);
     this.levelRenderer = new LevelRenderer(this, this.parsedLevel);
     this.actorSprites = new ActorSprites(this, { showHero: false });
+    this.lighting = new Lighting(this, this.parsedLevel, {
+      tier,
+      enabled: FEATURES.lighting,
+      highContrast: Boolean(save.highContrast)
+    });
+
+    this.directorsCutEnabled = directorsCutActive(FEATURES, save.reduceEffects);
+    this.directorsCut = this.directorsCutEnabled
+      ? analyzeDirectorsCut(this.parsedLevel, this.recordings)
+      : null;
+    this.directorRing = this.add
+      .circle(0, 0, 26, hexToInt(PALETTE.cyan), 0)
+      .setStrokeStyle(2.5, hexToInt(PALETTE.orange), 0.9)
+      .setDepth(89)
+      .setVisible(false);
+
+    const barH = letterboxBarHeight(this.directorsCutEnabled);
+    if (barH > 0) {
+      this.topLetterbox = this.add
+        .rectangle(CANVAS_WIDTH / 2, 0, CANVAS_WIDTH, barH, 0x050714, 0.92)
+        .setOrigin(0.5, 0)
+        .setDepth(90);
+      this.bottomLetterbox = this.add
+        .rectangle(CANVAS_WIDTH / 2, CANVAS_HEIGHT, CANVAS_WIDTH, barH, 0x050714, 0.84)
+        .setOrigin(0.5, 1)
+        .setDepth(90);
+      this.slowMoBadge = this.add
+        .text(CANVAS_WIDTH - 20, 16, "DIRECTOR'S CUT", {
+          fontFamily: FONT_FAMILY,
+          fontSize: '9px',
+          color: PALETTE.cyan
+        })
+        .setOrigin(1, 0.5)
+        .setDepth(91);
+    }
 
     this.accumulator = 0;
     this.loopPauseMs = 0;
@@ -64,9 +120,9 @@ export default class ReplayScene extends Phaser.Scene {
       dtSec: 0
     };
 
-    const save = loadSaveData();
     musicEngine.setMusicEnabled(save.musicOn);
     audioSynth.setSfxEnabled(save.sfxOn);
+    audioSynth.playCardTock();
     if (musicEngine.musicEnabled && !audioSynth.muted) {
       musicEngine.startReplayEnsemble({
         loopSeconds: this.parsedLevel.loopSeconds,
@@ -80,6 +136,9 @@ export default class ReplayScene extends Phaser.Scene {
 
     this.levelRenderer.sync(this.playback.worldState, this.playback.padDurationTicks, 0);
     this.actorSprites.syncEchoes(this.recordings, 0, true, this._echoSyncOpts);
+    if (this.lighting) {
+      this.lighting.updatePlayback(0, this.playback, this.recordings);
+    }
 
     if (this.coldOpenAutoAdvance) {
       this.autoAdvanceTimer = this.time.delayedCall(3000, () => {
@@ -421,6 +480,13 @@ export default class ReplayScene extends Phaser.Scene {
       this.parallax.update(clampedDelta / 1000);
     }
 
+    const displayTick = Math.max(0, this.playback.tickCount - 1);
+    const activeMoment = this.directorsCut ? this.directorsCut.activeMomentAt(displayTick) : null;
+    const timeScale =
+      this.directorsCut && !this.playback.finished
+        ? this.directorsCut.timeScaleAt(displayTick)
+        : 1;
+
     if (this.playback.finished) {
       this.loopPauseMs += clampedDelta;
       if (this.loopPauseMs >= 1200) {
@@ -435,7 +501,7 @@ export default class ReplayScene extends Phaser.Scene {
         }
       }
     } else {
-      this.accumulator += clampedDelta;
+      this.accumulator += clampedDelta * timeScale;
       let steps = 0;
       while (this.accumulator >= TICK_MS && steps < MAX_CATCHUP_TICKS && !this.playback.finished) {
         this.playback.step();
@@ -444,10 +510,30 @@ export default class ReplayScene extends Phaser.Scene {
       }
     }
 
-    const displayTick = Math.max(0, this.playback.tickCount - 1);
+    const updatedTick = Math.max(0, this.playback.tickCount - 1);
     this.levelRenderer.sync(this.playback.worldState, this.playback.padDurationTicks, clampedDelta / 1000);
-    this._echoSyncOpts.dtSec = clampedDelta / 1000;
-    this.actorSprites.syncEchoes(this.recordings, displayTick, true, this._echoSyncOpts);
+    this._echoSyncOpts.dtSec = (clampedDelta / 1000) * timeScale;
+    this.actorSprites.syncEchoes(this.recordings, updatedTick, true, this._echoSyncOpts);
+    if (this.lighting) {
+      this.lighting.updatePlayback(clampedDelta / 1000, this.playback, this.recordings);
+    }
+
+    if (this.directorRing) {
+      if (activeMoment && timeScale < 0.8) {
+        const pulse = 1 + 0.35 * (1 - timeScale);
+        this.directorRing.setPosition(activeMoment.x, activeMoment.y);
+        this.directorRing.setScale(pulse);
+        this.directorRing.setAlpha(0.75 * (1 - (timeScale - 0.4) * 0.8));
+        this.directorRing.setVisible(true);
+      } else {
+        this.directorRing.setVisible(false);
+      }
+    }
+    if (this.slowMoBadge) {
+      const inSlow = timeScale < 0.78 && !this.playback.finished;
+      this.slowMoBadge.setText(inSlow ? "DIRECTOR'S CUT • SLOW-MO" : "DIRECTOR'S CUT");
+      this.slowMoBadge.setColor(inSlow ? PALETTE.orange : PALETTE.cyan);
+    }
 
     const musicActive = musicEngine.musicEnabled && !audioSynth.muted;
     const relax = Math.min(1, (clampedDelta / 1000) * 12);
@@ -480,6 +566,10 @@ export default class ReplayScene extends Phaser.Scene {
     if (this.autoAdvanceTimer) {
       this.autoAdvanceTimer.remove(false);
       this.autoAdvanceTimer = null;
+    }
+    if (this.lighting) {
+      this.lighting.destroy();
+      this.lighting = null;
     }
     if (this.actorSprites) {
       this.actorSprites.destroy();
