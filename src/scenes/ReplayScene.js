@@ -41,6 +41,7 @@ export default class ReplayScene extends Phaser.Scene {
     this.recordings = data?.recordings || [];
     this.chaptersUsed = data?.chaptersUsed || this.recordings.length || 1;
     this.stars = data?.stars || 1;
+    this.coldOpenAutoAdvance = Boolean(data?.coldOpenAutoAdvance);
   }
 
   create() {
@@ -54,6 +55,7 @@ export default class ReplayScene extends Phaser.Scene {
     this.accumulator = 0;
     this.loopPauseMs = 0;
     this.starTimers = [];
+    this.autoAdvanceTimer = null;
     this._lastNoteStamps = new Float64Array(7);
     this._echoSyncOpts = {
       echoPlatforms: Boolean(this.parsedLevel.echoPlatforms),
@@ -78,6 +80,31 @@ export default class ReplayScene extends Phaser.Scene {
 
     this.levelRenderer.sync(this.playback.worldState, this.playback.padDurationTicks, 0);
     this.actorSprites.syncEchoes(this.recordings, 0, true, this._echoSyncOpts);
+
+    if (this.coldOpenAutoAdvance) {
+      this.autoAdvanceTimer = this.time.delayedCall(3000, () => {
+        if (this.scene && this.scene.isActive('ReplayScene')) {
+          this.scene.start('GameScene', {
+            levelIndex: 1,
+            coldOpen: false,
+            showChapterCard: true
+          });
+        }
+      });
+      this._coldOpenSkipArmed = false;
+      this.time.delayedCall(300, () => {
+        this._coldOpenSkipArmed = true;
+      });
+      this.input.on('pointerdown', () => {
+        if (this._coldOpenSkipArmed && this.coldOpenAutoAdvance) {
+          this.scene.start('GameScene', {
+            levelIndex: 1,
+            coldOpen: false,
+            showChapterCard: true
+          });
+        }
+      });
+    }
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
   }
@@ -316,6 +343,15 @@ export default class ReplayScene extends Phaser.Scene {
 
     this._onKeyDown = (event) => {
       audioSynth.resume();
+      if (this.coldOpenAutoAdvance && this._coldOpenSkipArmed) {
+        audioSynth.play('ui_click');
+        this.scene.start('GameScene', {
+          levelIndex: 1,
+          coldOpen: false,
+          showChapterCard: true
+        });
+        return;
+      }
       const k = event.key;
       if (k === 'ArrowLeft' || k === 'a' || k === 'A') {
         this.selectedBtn = (this.selectedBtn + this.buttons.length - 1) % this.buttons.length;
@@ -441,6 +477,10 @@ export default class ReplayScene extends Phaser.Scene {
       timer.remove(false);
     }
     this.starTimers.length = 0;
+    if (this.autoAdvanceTimer) {
+      this.autoAdvanceTimer.remove(false);
+      this.autoAdvanceTimer = null;
+    }
     if (this.actorSprites) {
       this.actorSprites.destroy();
       this.actorSprites = null;

@@ -35,6 +35,8 @@ export default class HudScene extends Phaser.Scene {
     this.maxChapters = data.maxChapters;
     this.emitter = data.emitter;
     this.inputController = data.inputController || null;
+    this.coldOpen = Boolean(data.coldOpen);
+    this.showChapterCard = Boolean(data.showChapterCard);
   }
 
   create() {
@@ -159,7 +161,7 @@ export default class HudScene extends Phaser.Scene {
       .rectangle(CANVAS_WIDTH / 2, 680, CANVAS_WIDTH, 80, hexToInt(PALETTE.bgDeep), 0.66)
       .setDepth(5);
 
-    this.add
+    this.timelineLabel = this.add
       .text(TIMELINE_X - 12, TIMELINE_Y + TIMELINE_H / 2, 'TIMELINE', {
         fontFamily: FONT_FAMILY,
         fontSize: '9px',
@@ -229,6 +231,7 @@ export default class HudScene extends Phaser.Scene {
 
     this._onHudUpdate = (snapshot) => this._applySnapshot(snapshot);
     this._onHudRewind = (payload) => this._applyRewind(payload);
+    this._onCaption = (msg) => this._showCaption(msg);
     this._onInputMode = (mode) => {
       if (mode === 'keyboard' && !this._isPrimaryCoarseTouch()) {
         this._setTouchVisible(false);
@@ -245,11 +248,48 @@ export default class HudScene extends Phaser.Scene {
     if (this.emitter) {
       this.emitter.on('hud:update', this._onHudUpdate);
       this.emitter.on('hud:rewind', this._onHudRewind);
+      this.emitter.on('hud:caption', this._onCaption);
       this.emitter.on('hud:inputMode', this._onInputMode);
       this.emitter.on('hud:toggleHint', this._onToggleHint);
       this.emitter.on('hud:intro', this._onShowIntro);
       this.emitter.on('hud:toast', this._onToast);
     }
+
+    this.captionContainer = this.add.container(CANVAS_WIDTH / 2, 92).setDepth(125).setAlpha(0);
+    this.captionBg = this.add
+      .rectangle(0, 0, 360, 28, hexToInt(PALETTE.bgDeep), 0.9)
+      .setStrokeStyle(1, hexToInt(PALETTE.cyan), 0.85);
+    this.captionText = this.add
+      .text(0, 0, '', {
+        fontFamily: FONT_FAMILY,
+        fontSize: '10px',
+        color: PALETTE.white
+      })
+      .setOrigin(0.5);
+    this.captionContainer.add([this.captionBg, this.captionText]);
+    this.captionTimer = null;
+
+    this.progressiveMode = this.parsedLevel.id <= 2;
+    this.progressiveRevealed = !this.progressiveMode;
+    if (this.progressiveMode) {
+      this._setProgressiveElementsVisible(false);
+      if (!this.coldOpen) {
+        this.time.delayedCall(3000, () => {
+          if (this.levelNameText && this.levelNameText.scene) {
+            this.tweens.add({ targets: this.levelNameText, alpha: 0.25, duration: 500 });
+          }
+        });
+      } else {
+        this.levelNameText.setAlpha(0);
+      }
+    }
+
+    if (this.showChapterCard) {
+      this._showIntroBanner();
+    } else if (!this.coldOpen) {
+      this._showIntroBanner();
+    }
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
 
     this.toastContainer = this.add.container(CANVAS_WIDTH / 2, 98).setDepth(130).setAlpha(0);
     this.toastBg = this.add
@@ -265,7 +305,6 @@ export default class HudScene extends Phaser.Scene {
     this.toastContainer.add([this.toastBg, this.toastText]);
     this.toastTimer = null;
 
-    this._showIntroBanner();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
   }
 
@@ -693,8 +732,48 @@ export default class HudScene extends Phaser.Scene {
     }
   }
 
+  _setProgressiveElementsVisible(vis) {
+    const a = vis ? 1 : 0;
+    this.chapterLabel.setAlpha(a);
+    this.parText.setAlpha(a);
+    for (let i = 0; i < this.pipCircles.length; i++) {
+      this.pipCircles[i].setAlpha(a);
+    }
+    this.timelineLabel.setAlpha(a);
+    this.timelineBg.setAlpha(vis ? 0.96 : 0);
+    this.timelineGfx.setAlpha(a);
+    this.playheadFill.setAlpha(vis ? 0.14 : 0);
+    this.playheadBar.setAlpha(a);
+    this.timeText.setAlpha(a);
+  }
+
+  _showCaption(message) {
+    if (!this.captionContainer || !this.captionText) return;
+    if (this.captionTimer) {
+      this.captionTimer.remove(false);
+      this.captionTimer = null;
+    }
+    this.tweens.killTweensOf(this.captionContainer);
+    this.captionText.setText(message);
+    this.captionBg.width = Math.max(220, this.captionText.width + 32);
+    this.captionContainer.setAlpha(1);
+    this.captionTimer = this.time.delayedCall(3000, () => {
+      if (!this.captionContainer || !this.captionContainer.scene) return;
+      this.tweens.add({
+        targets: this.captionContainer,
+        alpha: 0,
+        duration: 400,
+        ease: 'Sine.easeOut'
+      });
+    });
+  }
+
   _applySnapshot(s) {
     this.isRewindingHud = false;
+    if (this.progressiveMode && !this.progressiveRevealed && s.echoes && s.echoes.length > 0) {
+      this.progressiveRevealed = true;
+      this._setProgressiveElementsVisible(true);
+    }
     this.chapterLabel.setText(`CHAPTER ${toRoman(s.chapterNumber)} / PAR ${this.parsedLevel.par}`);
 
     for (let i = 0; i < this.pipCircles.length; i++) {
@@ -782,7 +861,7 @@ export default class HudScene extends Phaser.Scene {
     let prompt = '';
     if (this.hintToggled || s.chapterRetries >= 3) {
       prompt = this.parsedLevel.hint;
-    } else if (this.parsedLevel.id === 1 && !s.isWon) {
+    } else if (this.parsedLevel.id === 1 && !s.isWon && !this.coldOpen) {
       if (s.chapterNumber === 1) {
         prompt =
           s.platePressed[0] === 1
@@ -843,9 +922,14 @@ export default class HudScene extends Phaser.Scene {
       this.introTimer.remove(false);
       this.introTimer = null;
     }
+    if (this.captionTimer) {
+      this.captionTimer.remove(false);
+      this.captionTimer = null;
+    }
     if (this.emitter) {
       this.emitter.off('hud:update', this._onHudUpdate);
       this.emitter.off('hud:rewind', this._onHudRewind);
+      this.emitter.off('hud:caption', this._onCaption);
       this.emitter.off('hud:inputMode', this._onInputMode);
       this.emitter.off('hud:toggleHint', this._onToggleHint);
       this.emitter.off('hud:intro', this._onShowIntro);
