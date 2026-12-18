@@ -372,7 +372,11 @@ export default class ReplayScene extends Phaser.Scene {
               action: () => this._handleChallengeLink()
             }
           ]
-        : [])
+        : []),
+      {
+        label: 'HOME',
+        action: () => this.scene.start('TitleScene', { showMenu: true })
+      }
     ];
 
     this.selectedBtn = 0;
@@ -420,7 +424,7 @@ export default class ReplayScene extends Phaser.Scene {
     };
 
     addButtonRow(row1Defs, cardY + 46, btnW);
-    addButtonRow(row2Defs, cardY + 90, 178);
+    addButtonRow(row2Defs, cardY + 90, 164);
 
     this.shareStatusText = this.add
       .text(cx, cardY + 136, '', {

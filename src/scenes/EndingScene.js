@@ -163,8 +163,8 @@ export default class EndingScene extends Phaser.Scene {
         action: () => this.scene.start('LevelSelectScene')
       },
       {
-        label: 'TITLE',
-        action: () => this.scene.start('TitleScene')
+        label: 'HOME',
+        action: () => this.scene.start('TitleScene', { showMenu: true })
       }
     ];
 

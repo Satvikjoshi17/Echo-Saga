@@ -98,6 +98,19 @@ export default class GameScene extends Phaser.Scene {
     this.inputController = new InputController(this);
 
     this.hudEmitter = new Phaser.Events.EventEmitter();
+    this._onHudHome = () => {
+      if (this.transitioning) return;
+      this.transitioning = true;
+      musicEngine.stopForRewind();
+      if (this.scene.isActive('PauseScene')) {
+        this.scene.stop('PauseScene');
+      }
+      if (this.scene.isActive('HudScene')) {
+        this.scene.stop('HudScene');
+      }
+      this.scene.start('TitleScene', { showMenu: true });
+    };
+    this.hudEmitter.once('hud:home', this._onHudHome);
     this.scene.launch('HudScene', {
       parsedLevel: this.parsedLevel,
       maxChapters: this.chapterManager.maxChapters,
@@ -797,6 +810,10 @@ export default class GameScene extends Phaser.Scene {
       this.scene.stop('HudScene');
     }
     if (this.hudEmitter) {
+      if (this._onHudHome) {
+        this.hudEmitter.off('hud:home', this._onHudHome);
+        this._onHudHome = null;
+      }
       this.hudEmitter.removeAllListeners();
       this.hudEmitter = null;
     }
