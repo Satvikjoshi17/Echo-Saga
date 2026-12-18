@@ -5,6 +5,7 @@ import { LEVELS } from '../core/levels.js';
 import { loadSaveData, setMutedPreference } from '../systems/Storage.js';
 import { audioSynth } from '../systems/AudioSynth.js';
 import { ParallaxBackground } from '../render/Effects.js';
+import { Backdrop } from '../render/Backdrop.js';
 
 function hexToInt(hex) {
   return Number.parseInt(hex.slice(1), 16);
@@ -18,20 +19,22 @@ export default class LevelSelectScene extends Phaser.Scene {
   create() {
     const cx = CANVAS_WIDTH / 2;
     this.cameras.main.setBackgroundColor(PALETTE.bgDeep);
-    this.parallax = new ParallaxBackground(this);
+    this.parallax = FEATURES.backdrops
+      ? new Backdrop(this, 1, { tier: 2 })
+      : new ParallaxBackground(this);
 
     this.saveData = loadSaveData();
     this.selectedIdx = Math.min(LEVELS.length - 1, Math.max(0, this.saveData.unlocked - 1));
 
     this.add
-      .rectangle(cx, 54, 480, 44, hexToInt(PALETTE.bgDeep), 0.88)
+      .rectangle(cx, 46, 520, 42, hexToInt(PALETTE.bgDeep), 0.88)
       .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.4)
       .setDepth(10);
 
     this.add
-      .text(cx, 54, 'SELECT CHAPTER', {
+      .text(cx, 46, 'CHRONICLE ARCHIVE', {
         fontFamily: FONT_FAMILY,
-        fontSize: '26px',
+        fontSize: '22px',
         color: PALETTE.orange,
         stroke: PALETTE.white,
         strokeThickness: 3
@@ -39,20 +42,42 @@ export default class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(12);
 
+    this.add
+      .text(cx - 526, 86, 'ACT I — CLOCKWORK ARCHIVE', {
+        fontFamily: FONT_FAMILY,
+        fontSize: '10px',
+        color: PALETTE.orange
+      })
+      .setOrigin(0, 0.5)
+      .setDepth(12);
+    this.add
+      .rectangle(cx + 128, 86, 796, 1.5, hexToInt(PALETTE.orange), 0.35)
+      .setDepth(11);
+
+    this.add
+      .text(cx - 526, 398, 'ACT II — HARD-LIGHT VAULT', {
+        fontFamily: FONT_FAMILY,
+        fontSize: '10px',
+        color: PALETTE.cyan
+      })
+      .setOrigin(0, 0.5)
+      .setDepth(12);
+    this.add
+      .rectangle(cx + 132, 398, 788, 1.5, hexToInt(PALETTE.cyan), 0.5)
+      .setDepth(11);
+
     this.cards = [];
     const cols = 3;
     const cardW = 340;
-    const cardH = 128;
+    const cardH = 114;
     const gapX = 36;
-    const gapY = 22;
     const startX = cx - (cardW + gapX);
-    const startY = 166;
 
     LEVELS.forEach((lvl, idx) => {
       const col = idx % cols;
       const row = Math.floor(idx / cols);
       const x = startX + col * (cardW + gapX);
-      const y = startY + row * (cardH + gapY);
+      const y = row < 2 ? 158 + row * (cardH + 18) : 472;
 
       const unlocked = FEATURES.unlockAll || lvl.id <= this.saveData.unlocked;
       const isAct2 = Boolean(lvl.echoPlatforms || lvl.act === 2);
@@ -69,8 +94,11 @@ export default class LevelSelectScene extends Phaser.Scene {
       if (unlocked) {
         bg.setInteractive({ useHandCursor: true });
         bg.on('pointerover', () => {
-          this.selectedIdx = idx;
-          this._refreshSelection();
+          if (this.selectedIdx !== idx) {
+            this.selectedIdx = idx;
+            audioSynth.playHover();
+            this._refreshSelection();
+          }
         });
         bg.on('pointerdown', () => {
           audioSynth.resume();

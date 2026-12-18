@@ -18,6 +18,7 @@ import { shouldRunColdOpen } from '../systems/ColdOpenDirector.js';
 import { audioSynth } from '../systems/AudioSynth.js';
 import { musicEngine } from '../systems/MusicEngine.js';
 import { ParallaxBackground } from '../render/Effects.js';
+import { Backdrop } from '../render/Backdrop.js';
 
 function hexToInt(hex) {
   return Number.parseInt(hex.slice(1), 16);
@@ -33,7 +34,9 @@ export default class TitleScene extends Phaser.Scene {
     const cy = CANVAS_HEIGHT / 2;
 
     this.cameras.main.setBackgroundColor(PALETTE.bgDeep);
-    this.parallax = new ParallaxBackground(this);
+    this.parallax = FEATURES.backdrops
+      ? new Backdrop(this, 1, { tier: 2 })
+      : new ParallaxBackground(this);
 
     this._createTitleDemo();
 
@@ -127,8 +130,11 @@ export default class TitleScene extends Phaser.Scene {
         .setDepth(21);
 
       box.on('pointerover', () => {
-        this.selectedIdx = idx;
-        this._refreshSelection();
+        if (this.selectedIdx !== idx) {
+          this.selectedIdx = idx;
+          audioSynth.playHover();
+          this._refreshSelection();
+        }
       });
       box.on('pointerdown', () => {
         audioSynth.resume();
