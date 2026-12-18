@@ -19,6 +19,7 @@ import { audioSynth } from '../systems/AudioSynth.js';
 import { musicEngine } from '../systems/MusicEngine.js';
 import { ParallaxBackground } from '../render/Effects.js';
 import { Backdrop } from '../render/Backdrop.js';
+import { drawFullscreenIcon } from '../render/HudIcons.js';
 
 function hexToInt(hex) {
   return Number.parseInt(hex.slice(1), 16);
@@ -163,19 +164,29 @@ export default class TitleScene extends Phaser.Scene {
       .setDepth(20);
 
     if (this.scale && this.scale.fullscreen && this.scale.fullscreen.available) {
+      const fsX = CANVAS_WIDTH - 58;
+      const fsY = 56;
       const fsBox = this.add
-        .rectangle(CANVAS_WIDTH - 70, 56, 76, 30, hexToInt(PALETTE.bgMid), 0.92)
-        .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.75)
+        .rectangle(fsX, fsY, 38, 34, hexToInt(PALETTE.bgDeep), 0.88)
+        .setStrokeStyle(1.5, hexToInt(PALETTE.cyan), 0.8)
         .setDepth(22)
         .setInteractive({ useHandCursor: true });
-      const fsTxt = this.add
-        .text(CANVAS_WIDTH - 70, 56, this.scale.isFullscreen ? 'WIN' : 'FS', {
-          fontFamily: FONT_FAMILY,
-          fontSize: '10px',
-          color: PALETTE.cyan
-        })
-        .setOrigin(0.5)
-        .setDepth(23);
+      const fsGfx = this.add.graphics().setDepth(23);
+      const drawFs = () => {
+        const isFs = Boolean(this.scale.isFullscreen);
+        const col = hexToInt(isFs ? PALETTE.orange : PALETTE.cyan);
+        fsGfx.clear();
+        drawFullscreenIcon(fsGfx, fsX, fsY, col, isFs);
+        fsBox.setStrokeStyle(1.5, col, 0.85);
+      };
+      drawFs();
+      fsBox.on('pointerover', () => {
+        audioSynth.playHover();
+        fsBox.setFillStyle(hexToInt(PALETTE.bgMid), 0.98);
+      });
+      fsBox.on('pointerout', () => {
+        fsBox.setFillStyle(hexToInt(PALETTE.bgDeep), 0.88);
+      });
       fsBox.on('pointerdown', () => {
         audioSynth.resume();
         this._maybeStartAmbient();
@@ -185,7 +196,7 @@ export default class TitleScene extends Phaser.Scene {
         } else {
           this.scale.startFullscreen();
         }
-        fsTxt.setText(this.scale.isFullscreen ? 'WIN' : 'FS');
+        this.time.delayedCall(60, drawFs);
       });
     }
 
