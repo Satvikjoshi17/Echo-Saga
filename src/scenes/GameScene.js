@@ -11,6 +11,7 @@ import {
 import { LEVELS } from '../core/levels.js';
 import { parseLevel } from '../core/LevelParser.js';
 import { ChapterManager } from '../core/ChapterManager.js';
+import { InputLog } from '../core/InputLog.js';
 import { brightnessFor } from '../core/MusicData.js';
 import { rewindDurationSeconds } from '../core/RewindMath.js';
 import { LevelRenderer } from '../render/LevelRenderer.js';
@@ -21,6 +22,7 @@ import { InputController } from '../systems/Input.js';
 import { audioSynth } from '../systems/AudioSynth.js';
 import { musicEngine } from '../systems/MusicEngine.js';
 import { echoAudio } from '../systems/EchoAudio.js';
+import { Diagnostics } from '../systems/Diagnostics.js';
 import {
   loadSaveData,
   recordLevelClear,
@@ -74,6 +76,17 @@ export default class GameScene extends Phaser.Scene {
     this._rewindTapSkip = false;
     this._lastEmittedInputMode = null;
     this._audioStartedThisChapter = false;
+    this.chapterInputLogs = [];
+    this.currentInputLog = new InputLog(Math.max(256, this.chapterManager.simulation.maxLoopTicks + 16));
+    this.diagnostics = new Diagnostics(this, () => ({
+      levelId: this.parsedLevel.id,
+      name: this.parsedLevel.name,
+      par: this.parsedLevel.par,
+      chaptersRle:
+        this.currentInputLog.length > 0
+          ? [...this.chapterInputLogs, this.currentInputLog.encode()]
+          : this.chapterInputLogs.slice()
+    }));
     this.prevAnimState = ANIM_STATES.IDLE;
     this._landedOnEchoVisual = false;
     this._echoSyncOpts = {
@@ -434,6 +447,7 @@ export default class GameScene extends Phaser.Scene {
       if (res.event === 'ready_done') {
         this._startChapterAudio();
       } else if (!prevReady && res.event === 'tick') {
+        this.currentInputLog.push(inp.held.left, inp.held.right, inp.held.jump);
         const simTick = Math.max(0, sim.tickCount - 1);
         echoAudio.onTick(simTick, musicEngine);
         echoAudio.syncRiding(sim, musicEngine);
@@ -506,10 +520,13 @@ export default class GameScene extends Phaser.Scene {
       this.prevAnimState = sim.hero.animState;
 
       if (res.event === 'died') {
+        this.currentInputLog.clear();
         musicEngine.stopForRewind();
         audioSynth.play('death');
         this.effects.playDeath(heroX, heroY);
       } else if (res.event === 'committed' || res.event === 'auto_committed') {
+        this.chapterInputLogs.push(this.currentInputLog.encode());
+        this.currentInputLog.clear();
         const spawnX = this.parsedLevel.spawn.x + PHYSICS.playerBox.w / 2;
         const spawnY = this.parsedLevel.spawn.y + PHYSICS.playerBox.h / 2;
         const echoColor = ECHO_COLORS[prevChapterIdx % ECHO_COLORS.length];
@@ -537,6 +554,10 @@ export default class GameScene extends Phaser.Scene {
         this.accumulator = 0;
         break;
       } else if (res.event === 'undo') {
+        if (this.chapterInputLogs.length > 0) {
+          this.chapterInputLogs.pop();
+        }
+        this.currentInputLog.clear();
         this._audioStartedThisChapter = false;
         musicEngine.stopForRewind();
         if (preUndoRec && preUndoRec.length > 1) {
@@ -559,6 +580,8 @@ export default class GameScene extends Phaser.Scene {
         echoAudio.resetForChapter(mgr.echoes);
         this._emitChapterStartEffects(true);
       } else if (res.event === 'restart_level') {
+        this.chapterInputLogs.length = 0;
+        this.currentInputLog.clear();
         this._audioStartedThisChapter = false;
         musicEngine.stopForRewind();
         echoAudio.resetForChapter(mgr.echoes);
@@ -569,11 +592,15 @@ export default class GameScene extends Phaser.Scene {
         res.event === 'retry' ||
         res.event === 'cap_timeout_retry'
       ) {
+        this.currentInputLog.clear();
         this._audioStartedThisChapter = false;
         musicEngine.stopForRewind();
         echoAudio.resetForChapter(mgr.echoes);
         this._emitChapterStartEffects(true);
       } else if (res.event === 'won') {
+        this.currentInputLog.push(inp.held.left, inp.held.right, inp.held.jump);
+        this.chapterInputLogs.push(this.currentInputLog.encode());
+        this.currentInputLog.clear();
         this._handleLevelWin(res);
         break;
       }
@@ -584,6 +611,9 @@ export default class GameScene extends Phaser.Scene {
 
     if (!this.rewinding) {
       this._syncVisuals(clampedDelta / 1000);
+    }
+    if (this.diagnostics) {
+      this.diagnostics.update(mgr);
     }
   }
 
@@ -620,6 +650,10 @@ export default class GameScene extends Phaser.Scene {
     if (this.inputController) {
       this.inputController.destroy();
       this.inputController = null;
+    }
+    if (this.diagnostics) {
+      this.diagnostics.destroy();
+      this.diagnostics = null;
     }
     if (this.rewindFx) {
       this.rewindFx.destroy();

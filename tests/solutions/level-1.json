@@ -1,0 +1,16 @@
+{
+  "levelId": 1,
+  "name": "First Echo",
+  "par": 2,
+  "chaptersRle": [
+    [
+      2,
+      51
+    ],
+    [
+      2,
+      235,
+      1
+    ]
+  ]
+}
