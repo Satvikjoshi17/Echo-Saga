@@ -16,6 +16,7 @@ export class InputController {
       restartAll: false,
       pause: false,
       mute: false,
+      musicToggle: false,
       hint: false
     };
 
@@ -50,6 +51,7 @@ export class InputController {
         esc: Phaser.Input.Keyboard.KeyCodes.ESC,
         p: Phaser.Input.Keyboard.KeyCodes.P,
         m: Phaser.Input.Keyboard.KeyCodes.M,
+        n: Phaser.Input.Keyboard.KeyCodes.N,
         h: Phaser.Input.Keyboard.KeyCodes.H,
         shift: Phaser.Input.Keyboard.KeyCodes.SHIFT
       });
@@ -74,6 +76,8 @@ export class InputController {
           this._pending.pause = true;
         } else if (code === KC.M) {
           this._pending.mute = true;
+        } else if (code === KC.N) {
+          this._pending.musicToggle = true;
         } else if (code === KC.H) {
           this._pending.hint = true;
         }
@@ -145,6 +149,7 @@ export class InputController {
     this._pending.restartAll = false;
     this._pending.pause = false;
     this._pending.mute = false;
+    this._pending.musicToggle = false;
     this._pending.hint = false;
   }
 
@@ -176,10 +181,12 @@ export class InputController {
     const out = {
       pause: this._pending.pause,
       mute: this._pending.mute,
+      musicToggle: this._pending.musicToggle,
       hint: this._pending.hint
     };
     this._pending.pause = false;
     this._pending.mute = false;
+    this._pending.musicToggle = false;
     this._pending.hint = false;
     return out;
   }

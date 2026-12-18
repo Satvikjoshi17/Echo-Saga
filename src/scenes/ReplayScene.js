@@ -17,8 +17,9 @@ import { LevelRenderer } from '../render/LevelRenderer.js';
 import { ActorSprites } from '../render/ActorSprites.js';
 import { ParallaxBackground } from '../render/Effects.js';
 import { audioSynth } from '../systems/AudioSynth.js';
+import { musicEngine } from '../systems/MusicEngine.js';
 import { buildShareText, copyToClipboard } from '../systems/Share.js';
-import { setMutedPreference } from '../systems/Storage.js';
+import { loadSaveData, setMutedPreference, setMusicEnabledPreference } from '../systems/Storage.js';
 
 function hexToInt(hex) {
   return Number.parseInt(hex.slice(1), 16);
@@ -53,12 +54,24 @@ export default class ReplayScene extends Phaser.Scene {
     this.accumulator = 0;
     this.loopPauseMs = 0;
     this.starTimers = [];
+    this._lastNoteStamps = new Float64Array(7);
     this._echoSyncOpts = {
       echoPlatforms: Boolean(this.parsedLevel.echoPlatforms),
       ridingEchoIndex: -1,
       landedOnEcho: false,
       dtSec: 0
     };
+
+    const save = loadSaveData();
+    musicEngine.setMusicEnabled(save.musicOn);
+    audioSynth.setSfxEnabled(save.sfxOn);
+    if (musicEngine.musicEnabled && !audioSynth.muted) {
+      musicEngine.startReplayEnsemble({
+        loopSeconds: this.parsedLevel.loopSeconds,
+        layerCount: this.recordings.length,
+        gainScale: 1
+      });
+    }
 
     this._createLaneTimeline();
     this._createSummaryCard();
@@ -173,6 +186,9 @@ export default class ReplayScene extends Phaser.Scene {
       if (earned) {
         const timer = this.time.delayedCall(260 + i * 240, () => {
           if (!star.scene) return;
+          if (i === 0) {
+            musicEngine.playStinger('win');
+          }
           audioSynth.play('star', i);
           this.tweens.add({
             targets: star,
@@ -183,6 +199,22 @@ export default class ReplayScene extends Phaser.Scene {
         });
         this.starTimers.push(timer);
       }
+    }
+
+    // Colored note icons representing each chapter's musical layer
+    this.layerNoteIcons = [];
+    const layerCount = Math.min(this.recordings.length, 7);
+    for (let i = 0; i < layerCount; i++) {
+      const nx = cx + (i - (layerCount - 1) / 2) * 26;
+      const note = this.add
+        .text(nx, cardY + 33, '♪', {
+          fontFamily: FONT_FAMILY,
+          fontSize: '12px',
+          color: ECHO_COLORS[i % ECHO_COLORS.length]
+        })
+        .setOrigin(0.5)
+        .setDepth(102);
+      this.layerNoteIcons.push(note);
     }
 
     const isLastLevel = this.levelIndex >= LEVELS.length - 1;
@@ -280,6 +312,19 @@ export default class ReplayScene extends Phaser.Scene {
         this.registry.set('muted', nextMuted);
         setMutedPreference(nextMuted);
         if (!nextMuted) audioSynth.play('ui_click');
+      } else if (k === 'n' || k === 'N') {
+        const nextMusic = !musicEngine.musicEnabled;
+        musicEngine.setMusicEnabled(nextMusic);
+        this.registry.set('musicOn', nextMusic);
+        setMusicEnabledPreference(nextMusic);
+        audioSynth.play('ui_click');
+        if (nextMusic && !audioSynth.muted) {
+          musicEngine.startReplayEnsemble({
+            loopSeconds: this.parsedLevel.loopSeconds,
+            layerCount: this.recordings.length,
+            gainScale: 1
+          });
+        }
       } else if (k === 'Escape') {
         audioSynth.play('ui_click');
         this.scene.start('LevelSelectScene');
@@ -323,6 +368,13 @@ export default class ReplayScene extends Phaser.Scene {
       if (this.loopPauseMs >= 1200) {
         this.loopPauseMs = 0;
         this.playback.reset();
+        if (musicEngine.musicEnabled && !audioSynth.muted) {
+          musicEngine.startReplayEnsemble({
+            loopSeconds: this.parsedLevel.loopSeconds,
+            layerCount: this.recordings.length,
+            gainScale: 1
+          });
+        }
       }
     } else {
       this.accumulator += clampedDelta;
@@ -339,11 +391,26 @@ export default class ReplayScene extends Phaser.Scene {
     this._echoSyncOpts.dtSec = clampedDelta / 1000;
     this.actorSprites.syncEchoes(this.recordings, displayTick, true, this._echoSyncOpts);
 
+    const musicActive = musicEngine.musicEnabled && !audioSynth.muted;
+    const relax = Math.min(1, (clampedDelta / 1000) * 12);
+    for (let i = 0; i < this.layerNoteIcons.length; i++) {
+      const icon = this.layerNoteIcons[i];
+      const stamp = musicEngine.layerNoteStamp[i];
+      if (musicActive && stamp > this._lastNoteStamps[i]) {
+        this._lastNoteStamps[i] = stamp;
+        icon.setScale(1.42);
+      } else {
+        icon.setScale(icon.scaleX + (1 - icon.scaleX) * relax);
+      }
+      icon.setAlpha(musicActive ? 0.95 : 0.35);
+    }
+
     const ratio = Math.min(1, this.playback.tickCount / Math.max(1, this.playback.maxTicks));
     this.playhead.x = LANE_X + Math.round(LANE_W * ratio);
   }
 
   cleanup() {
+    musicEngine.stopForRewind();
     if (this.input.keyboard && this._onKeyDown) {
       this.input.keyboard.off('keydown', this._onKeyDown);
       this._onKeyDown = null;

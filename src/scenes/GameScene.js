@@ -11,12 +11,23 @@ import {
 import { LEVELS } from '../core/levels.js';
 import { parseLevel } from '../core/LevelParser.js';
 import { ChapterManager } from '../core/ChapterManager.js';
+import { brightnessFor } from '../core/MusicData.js';
+import { rewindDurationSeconds } from '../core/RewindMath.js';
 import { LevelRenderer } from '../render/LevelRenderer.js';
 import { ActorSprites } from '../render/ActorSprites.js';
 import { Effects, ParallaxBackground } from '../render/Effects.js';
+import { RewindFx } from '../render/RewindFx.js';
 import { InputController } from '../systems/Input.js';
 import { audioSynth } from '../systems/AudioSynth.js';
-import { recordLevelClear, setMutedPreference } from '../systems/Storage.js';
+import { musicEngine } from '../systems/MusicEngine.js';
+import { echoAudio } from '../systems/EchoAudio.js';
+import {
+  loadSaveData,
+  recordLevelClear,
+  setMutedPreference,
+  setMusicEnabledPreference,
+  markTipShown
+} from '../systems/Storage.js';
 
 export default class GameScene extends Phaser.Scene {
   constructor() {
@@ -32,12 +43,21 @@ export default class GameScene extends Phaser.Scene {
 
     const rawLevel = LEVELS[this.levelIndex] || LEVELS[0];
     this.parsedLevel = parseLevel(rawLevel);
-    this.chapterManager = new ChapterManager(this.parsedLevel);
+    const save = loadSaveData();
+
+    musicEngine.setMusicEnabled(save.musicOn);
+    audioSynth.setSfxEnabled(save.sfxOn);
+
+    this.chapterManager = new ChapterManager(this.parsedLevel, { readyTicks: 12 });
+    if (save.reduceEffects) {
+      this.chapterManager.readyTimer = Math.min(this.chapterManager.readyTimer, 6);
+    }
 
     this.parallax = new ParallaxBackground(this);
     this.levelRenderer = new LevelRenderer(this, this.parsedLevel);
     this.actorSprites = new ActorSprites(this);
     this.effects = new Effects(this);
+    this.rewindFx = new RewindFx(this, this.parsedLevel);
     this.inputController = new InputController(this);
 
     this.hudEmitter = new Phaser.Events.EventEmitter();
@@ -50,6 +70,8 @@ export default class GameScene extends Phaser.Scene {
 
     this.accumulator = 0;
     this.transitioning = false;
+    this.rewinding = false;
+    this._audioStartedThisChapter = false;
     this.prevAnimState = ANIM_STATES.IDLE;
     this._landedOnEchoVisual = false;
     this._echoSyncOpts = {
@@ -57,6 +79,13 @@ export default class GameScene extends Phaser.Scene {
       ridingEchoIndex: -1,
       landedOnEcho: false,
       dtSec: 0
+    };
+    this._rewindHudPayload = {
+      active: false,
+      progress: 0,
+      tick: 0,
+      maxLoopTicks: 1,
+      chapterNumber: 1
     };
     this._hudSnapshot = {
       chapterNumber: 1,
@@ -68,10 +97,24 @@ export default class GameScene extends Phaser.Scene {
       isReady: true,
       isWon: false,
       chapterRetries: 0,
-      platePressed: this.chapterManager.simulation.platePressed
+      platePressed: this.chapterManager.simulation.platePressed,
+      musicOn: musicEngine.musicEnabled && !audioSynth.muted
     };
 
-    this._onAnyGesture = () => audioSynth.resume();
+    echoAudio.resetForChapter(this.chapterManager.echoes);
+
+    this._onAnyGesture = () => {
+      audioSynth.resume();
+      if (
+        !this._audioStartedThisChapter &&
+        !this.rewinding &&
+        !this.chapterManager.isReady &&
+        !this.chapterManager.isDying &&
+        !this.transitioning
+      ) {
+        this._startChapterAudio();
+      }
+    };
     this.input.on('pointerdown', this._onAnyGesture);
     if (this.input.keyboard) {
       this.input.keyboard.on('keydown', this._onAnyGesture);
@@ -79,6 +122,8 @@ export default class GameScene extends Phaser.Scene {
 
     this._onVisibilityPause = () => {
       this.accumulator = 0;
+      musicEngine.pause();
+      audioSynth.suspendOnHidden();
       if (this.inputController) {
         this.inputController.resetAll();
       }
@@ -95,6 +140,10 @@ export default class GameScene extends Phaser.Scene {
         this._onVisibilityPause();
       } else {
         this.accumulator = 0;
+        audioSynth.resumeOnVisible();
+        if (!this.scene.isPaused('GameScene') && !this.scene.isActive('PauseScene')) {
+          musicEngine.resumeFromPause();
+        }
       }
     };
     if (typeof document !== 'undefined') {
@@ -106,9 +155,53 @@ export default class GameScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
   }
 
+  _computeBrightness() {
+    const sim = this.chapterManager.simulation;
+    const plates = sim.platePressed;
+    const pads = sim.padActive;
+    let satisfied = 0;
+    for (let i = 0; i < plates.length; i++) satisfied += plates[i];
+    for (let i = 0; i < pads.length; i++) satisfied += pads[i];
+    const total = plates.length + pads.length;
+    return brightnessFor({
+      satisfied,
+      total,
+      heroX: sim.hero.x,
+      spawnX: this.parsedLevel.spawn.x,
+      exitX: this.parsedLevel.exit.x,
+      riding: sim.ridingEchoIndex >= 0
+    });
+  }
+
+  _startChapterAudio() {
+    this._audioStartedThisChapter = true;
+    echoAudio.resetForChapter(this.chapterManager.echoes);
+    musicEngine.setBrightness(this._computeBrightness());
+    musicEngine.startChapter({
+      loopSeconds: this.parsedLevel.loopSeconds,
+      echoCount: this.chapterManager.echoes.length
+    });
+  }
+
+  _maybeShowFirstMusicTip() {
+    if (
+      this.parsedLevel.id !== 1 ||
+      this.chapterManager.chapterNumber !== 2 ||
+      !musicEngine.musicEnabled ||
+      audioSynth.muted
+    ) {
+      return;
+    }
+    const save = loadSaveData();
+    if (save.tips && save.tips.music) return;
+    markTipShown('music');
+    this.hudEmitter.emit('hud:toast', 'Every echo adds an instrument');
+  }
+
   _openPauseMenu() {
     if (this.transitioning || this.scene.isActive('PauseScene')) return;
     this.accumulator = 0;
+    musicEngine.pause();
     this.inputController.resetAll();
     this.scene.pause('GameScene');
     if (this.scene.isActive('HudScene')) {
@@ -118,6 +211,15 @@ export default class GameScene extends Phaser.Scene {
       levelIndex: this.levelIndex,
       onResume: () => {
         this.accumulator = 0;
+        const save = loadSaveData();
+        musicEngine.setMusicEnabled(save.musicOn);
+        audioSynth.setSfxEnabled(save.sfxOn);
+        if (save.musicOn && !this.rewinding && !this.chapterManager.isReady && !this.chapterManager.isDying) {
+          musicEngine.resumeFromPause();
+          if (!musicEngine.sessionGain) {
+            this._startChapterAudio();
+          }
+        }
         if (this.inputController) {
           this.inputController.resetAll();
         }
@@ -125,6 +227,10 @@ export default class GameScene extends Phaser.Scene {
       onReduceEffects: (val) => {
         if (this.effects) this.effects.setReduceEffects(val);
         if (this.parallax) this.parallax.setReduceEffects(val);
+        if (this.rewindFx) this.rewindFx.setReduceEffects(val);
+      },
+      onAudioPrefsChanged: () => {
+        this._syncVisuals(0);
       }
     });
   }
@@ -154,7 +260,7 @@ export default class GameScene extends Phaser.Scene {
 
     this.parallax.update(dtSec);
     this.levelRenderer.sync(sim.worldState, sim.padDurationTicks, dtSec);
-    this.actorSprites.setHeroVisible(!mgr.isDying && !mgr.isWon);
+    this.actorSprites.setHeroVisible(!mgr.isDying && !mgr.isWon && !this.rewinding);
     this.actorSprites.syncHero(sim.hero, sim.tickCount, dtSec);
     this._echoSyncOpts.echoPlatforms = Boolean(this.parsedLevel.echoPlatforms);
     this._echoSyncOpts.ridingEchoIndex = sim.ridingEchoIndex;
@@ -174,6 +280,7 @@ export default class GameScene extends Phaser.Scene {
     snap.isWon = mgr.isWon;
     snap.chapterRetries = mgr.chapterRetries;
     snap.platePressed = sim.platePressed;
+    snap.musicOn = musicEngine.musicEnabled && !audioSynth.muted;
 
     this.hudEmitter.emit('hud:update', snap);
   }
@@ -186,6 +293,7 @@ export default class GameScene extends Phaser.Scene {
     const cx = sim.hero.x + PHYSICS.playerBox.w / 2;
     const cy = sim.hero.y + PHYSICS.playerBox.h / 2;
 
+    musicEngine.stopForRewind();
     recordLevelClear(this.parsedLevel.id, res.stars, res.chaptersUsed, LEVELS.length);
     audioSynth.play('exit');
     this.effects.playExit(cx, cy);
@@ -224,6 +332,23 @@ export default class GameScene extends Phaser.Scene {
       if (!nextMuted) audioSynth.play('ui_click');
       this.hudEmitter.emit('hud:toast', nextMuted ? 'SOUND: OFF' : 'SOUND: ON');
     }
+    if (meta.musicToggle) {
+      const nextMusic = !musicEngine.musicEnabled;
+      musicEngine.setMusicEnabled(nextMusic);
+      this.registry.set('musicOn', nextMusic);
+      setMusicEnabledPreference(nextMusic);
+      audioSynth.play('ui_click');
+      if (
+        nextMusic &&
+        !this.rewinding &&
+        !this.chapterManager.isReady &&
+        !this.chapterManager.isDying &&
+        !this.transitioning
+      ) {
+        this._startChapterAudio();
+      }
+      this.hudEmitter.emit('hud:toast', nextMusic ? 'MUSIC: ON' : 'MUSIC: OFF');
+    }
 
     if (this.transitioning) {
       this.inputController.clearEdges();
@@ -231,9 +356,50 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
 
-    this.accumulator += clampedDelta;
     const mgr = this.chapterManager;
     const sim = mgr.simulation;
+
+    if (this.rewinding) {
+      const skipInput = this.inputController.consumeTickInput();
+      const skipped =
+        skipInput.pressed.jump ||
+        skipInput.pressed.commit ||
+        skipInput.held.left ||
+        skipInput.held.right ||
+        skipInput.held.jump;
+      const stepDt = skipped ? this.rewindFx.duration + 1 : clampedDelta / 1000;
+      const rw = this.rewindFx.update(
+        stepDt,
+        this.levelRenderer,
+        this.actorSprites,
+        this._echoSyncOpts
+      );
+      this.parallax.update(clampedDelta / 1000);
+
+      this._rewindHudPayload.active = !rw.done;
+      this._rewindHudPayload.progress = rw.progress;
+      this._rewindHudPayload.tick = rw.tick;
+      this._rewindHudPayload.maxLoopTicks = sim.maxLoopTicks;
+      this._rewindHudPayload.chapterNumber = mgr.chapterNumber;
+      this.hudEmitter.emit('hud:rewind', this._rewindHudPayload);
+
+      if (rw.done) {
+        this.rewinding = false;
+        this.rewindFx.stop();
+        this.accumulator = 0;
+        this.inputController.clearEdges();
+        if (this.effects.reduceEffects) {
+          mgr.readyTimer = Math.min(mgr.readyTimer, 6);
+        }
+        echoAudio.resetForChapter(mgr.echoes);
+        this._syncVisuals(0);
+        this._emitChapterStartEffects(false);
+        this._maybeShowFirstMusicTip();
+      }
+      return;
+    }
+
+    this.accumulator += clampedDelta;
     let steps = 0;
 
     while (this.accumulator >= TICK_MS && steps < MAX_CATCHUP_TICKS) {
@@ -243,11 +409,22 @@ export default class GameScene extends Phaser.Scene {
       const heroY = sim.hero.y + PHYSICS.playerBox.h / 2;
       const footY = sim.hero.y + PHYSICS.playerBox.h;
       const prevChapterIdx = mgr.chapterNumber - 1;
+      const preUndoRec =
+        inp.pressed.undo && mgr.echoes.length > 0 ? mgr.echoes[mgr.echoes.length - 1] : null;
 
       const res = mgr.tick(inp);
       const ev = sim.lastTickEvents;
 
-      if (!prevReady && res.event === 'tick') {
+      if (res.event === 'ready_done') {
+        this._startChapterAudio();
+      } else if (!prevReady && res.event === 'tick') {
+        const simTick = Math.max(0, sim.tickCount - 1);
+        echoAudio.onTick(simTick, musicEngine);
+        echoAudio.syncRiding(sim, musicEngine);
+        if (sim.tickCount % 6 === 0) {
+          musicEngine.setBrightness(this._computeBrightness());
+        }
+
         if (ev.jumped) {
           this.actorSprites.triggerSquash(0.8, 1.25);
           this.effects.playDust(heroX, footY, 4);
@@ -313,28 +490,70 @@ export default class GameScene extends Phaser.Scene {
       this.prevAnimState = sim.hero.animState;
 
       if (res.event === 'died') {
+        musicEngine.stopForRewind();
         audioSynth.play('death');
         this.effects.playDeath(heroX, heroY);
       } else if (res.event === 'committed' || res.event === 'auto_committed') {
         const spawnX = this.parsedLevel.spawn.x + PHYSICS.playerBox.w / 2;
         const spawnY = this.parsedLevel.spawn.y + PHYSICS.playerBox.h / 2;
+        const echoColor = ECHO_COLORS[prevChapterIdx % ECHO_COLORS.length];
         audioSynth.play('commit');
-        this.effects.playCommit(
-          heroX,
-          heroY,
-          spawnX,
-          spawnY,
-          ECHO_COLORS[prevChapterIdx % ECHO_COLORS.length]
-        );
-        this._emitChapterStartEffects(false);
+        this.effects.playCommit(heroX, heroY, spawnX, spawnY, echoColor);
+
+        const scrubbedRecording = mgr.echoes[mgr.echoes.length - 1];
+        const earlierEchoes = mgr.echoes.slice(0, mgr.echoes.length - 1);
+        const rwDur = rewindDurationSeconds(this.effects.reduceEffects);
+        musicEngine.stopForRewind();
+        audioSynth.playRewind(rwDur);
+
+        this._audioStartedThisChapter = false;
+        this.rewinding = true;
+        this.actorSprites.setHeroVisible(false);
+        this.rewindFx.start({
+          earlierEchoes,
+          scrubbedRecording,
+          chapterColorHex: echoColor,
+          durationSec: rwDur,
+          isUndo: false
+        });
+        this.inputController.clearEdges();
+        this.accumulator = 0;
+        break;
+      } else if (res.event === 'undo') {
+        this._audioStartedThisChapter = false;
+        musicEngine.stopForRewind();
+        if (preUndoRec && preUndoRec.length > 1) {
+          const echoColor = ECHO_COLORS[mgr.echoes.length % ECHO_COLORS.length];
+          audioSynth.playRewind(0.25);
+          this.rewinding = true;
+          this.actorSprites.setHeroVisible(false);
+          this.rewindFx.start({
+            earlierEchoes: mgr.echoes,
+            scrubbedRecording: preUndoRec,
+            chapterColorHex: echoColor,
+            durationSec: 0.25,
+            isUndo: true
+          });
+          this.inputController.clearEdges();
+          this.accumulator = 0;
+          break;
+        }
+        echoAudio.resetForChapter(mgr.echoes);
+        this._emitChapterStartEffects(true);
       } else if (res.event === 'restart_level') {
+        this._audioStartedThisChapter = false;
+        musicEngine.stopForRewind();
+        echoAudio.resetForChapter(mgr.echoes);
         this._emitChapterStartEffects(true);
         this.hudEmitter.emit('hud:intro');
       } else if (
         res.event === 'death_respawn' ||
         res.event === 'retry' ||
-        res.event === 'undo'
+        res.event === 'cap_timeout_retry'
       ) {
+        this._audioStartedThisChapter = false;
+        musicEngine.stopForRewind();
+        echoAudio.resetForChapter(mgr.echoes);
         this._emitChapterStartEffects(true);
       } else if (res.event === 'won') {
         this._handleLevelWin(res);
@@ -345,10 +564,13 @@ export default class GameScene extends Phaser.Scene {
       steps++;
     }
 
-    this._syncVisuals(clampedDelta / 1000);
+    if (!this.rewinding) {
+      this._syncVisuals(clampedDelta / 1000);
+    }
   }
 
   cleanup() {
+    musicEngine.stopForRewind();
     this.game.events.off(Phaser.Core.Events.HIDDEN, this._onVisibilityPause);
     this.game.events.off(Phaser.Core.Events.BLUR, this._onVisibilityPause);
     if (typeof document !== 'undefined' && this._onDocumentVisibility) {
@@ -376,6 +598,10 @@ export default class GameScene extends Phaser.Scene {
     if (this.inputController) {
       this.inputController.destroy();
       this.inputController = null;
+    }
+    if (this.rewindFx) {
+      this.rewindFx.destroy();
+      this.rewindFx = null;
     }
     if (this.effects) {
       this.effects.destroy();
