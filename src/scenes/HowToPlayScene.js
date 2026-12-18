@@ -190,7 +190,7 @@ export default class HowToPlayScene extends Phaser.Scene {
     const goBack = () => {
       audioSynth.resume();
       audioSynth.play('ui_click');
-      this.scene.start('TitleScene');
+      this.scene.start('TitleScene', { showMenu: true });
     };
 
     backBtn.on('pointerdown', goBack);

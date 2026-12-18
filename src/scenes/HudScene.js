@@ -472,7 +472,20 @@ export default class HudScene extends Phaser.Scene {
       true
     );
 
-    let nextSlotX = pauseX - stepX;
+    const homeX = pauseX - 62;
+    makeTapBtn(
+      homeX,
+      64,
+      62,
+      34,
+      'HOME',
+      () => this.emitter && this.emitter.emit('hud:home'),
+      PALETTE.orange,
+      '10px',
+      true
+    );
+
+    let nextSlotX = homeX - 62;
     if (hasFs) {
       this.fsButton = makeTapBtn(
         nextSlotX,

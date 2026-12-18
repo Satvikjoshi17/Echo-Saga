@@ -29,6 +29,10 @@ export default class TitleScene extends Phaser.Scene {
     super('TitleScene');
   }
 
+  init(data) {
+    this.forceMenu = Boolean(data?.showMenu);
+  }
+
   create() {
     const cx = CANVAS_WIDTH / 2;
     const cy = CANVAS_HEIGHT / 2;
@@ -81,7 +85,7 @@ export default class TitleScene extends Phaser.Scene {
     audioSynth.setSfxEnabled(save.sfxOn);
     musicEngine.setMusicEnabled(this.musicOn);
 
-    if (shouldRunColdOpen(save, FEATURES)) {
+    if (shouldRunColdOpen(save, FEATURES) && !this.forceMenu) {
       this._createColdOpenGate(cx, cy);
       return;
     }

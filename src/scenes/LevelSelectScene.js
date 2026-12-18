@@ -213,7 +213,7 @@ export default class LevelSelectScene extends Phaser.Scene {
       .setDepth(10)
       .setInteractive({ useHandCursor: true });
     const backTxt = this.add
-      .text(cx, CANVAS_HEIGHT - 84, 'BACK', {
+      .text(cx, CANVAS_HEIGHT - 84, 'HOME', {
         fontFamily: FONT_FAMILY,
         fontSize: '14px',
         color: PALETTE.white
@@ -222,12 +222,15 @@ export default class LevelSelectScene extends Phaser.Scene {
       .setDepth(12);
 
     backBtn.on('pointerover', () => {
-      this.selectedIdx = LEVELS.length;
-      this._refreshSelection();
+      if (this.selectedIdx !== LEVELS.length) {
+        this.selectedIdx = LEVELS.length;
+        audioSynth.playHover();
+        this._refreshSelection();
+      }
     });
     backBtn.on('pointerdown', () => {
       audioSynth.play('ui_click');
-      this.scene.start('TitleScene');
+      this.scene.start('TitleScene', { showMenu: true });
     });
     this.backItem = { box: backBtn, txt: backTxt };
 
@@ -235,7 +238,7 @@ export default class LevelSelectScene extends Phaser.Scene {
       .rectangle(cx, CANVAS_HEIGHT - 24, 620, 24, hexToInt(PALETTE.bgDeep), 0.85)
       .setDepth(10);
     this.add
-      .text(cx, CANVAS_HEIGHT - 24, 'ARROWS: NAVIGATE   ENTER/SPACE: PLAY   ESC: BACK', {
+      .text(cx, CANVAS_HEIGHT - 24, 'ARROWS: NAVIGATE   ENTER/SPACE: PLAY   ESC: HOME', {
         fontFamily: FONT_FAMILY,
         fontSize: '10px',
         color: PALETTE.cyan
@@ -250,7 +253,7 @@ export default class LevelSelectScene extends Phaser.Scene {
       const k = event.key;
       if (k === 'Escape' || k === 'Backspace') {
         audioSynth.play('ui_click');
-        this.scene.start('TitleScene');
+        this.scene.start('TitleScene', { showMenu: true });
         return;
       }
       if (k === 'ArrowRight' || k === 'd' || k === 'D') {
@@ -288,7 +291,7 @@ export default class LevelSelectScene extends Phaser.Scene {
       } else if (k === 'Enter' || k === ' ') {
         if (this.selectedIdx === LEVELS.length) {
           audioSynth.play('ui_click');
-          this.scene.start('TitleScene');
+          this.scene.start('TitleScene', { showMenu: true });
         } else {
           const card = this.cards[this.selectedIdx];
           if (card && card.unlocked) {

@@ -47,11 +47,11 @@ export default class PauseScene extends Phaser.Scene {
       .setInteractive();
 
     this.add
-      .rectangle(cx, cy, 480, 560, hexToInt(PALETTE.bgMid), 0.96)
+      .rectangle(cx, cy, 480, 580, hexToInt(PALETTE.bgMid), 0.96)
       .setStrokeStyle(3, hexToInt(PALETTE.cyan), 0.9);
 
     this.add
-      .text(cx, cy - 238, 'PAUSED', {
+      .text(cx, cy - 248, 'PAUSED', {
         fontFamily: FONT_FAMILY,
         fontSize: '26px',
         color: PALETTE.orange,
@@ -64,6 +64,7 @@ export default class PauseScene extends Phaser.Scene {
       { label: 'RESUME', action: () => this._resumeGame() },
       { label: 'RESTART LEVEL', action: () => this._restartLevel() },
       { label: 'LEVEL SELECT', action: () => this._goLevelSelect() },
+      { label: 'HOME (TITLE)', action: () => this._goHome() },
       ...(this.levelIndex !== 6
         ? [{ label: 'TRY HARD-LIGHT (LVL 7)', action: () => this._goHardLightShowcase() }]
         : []),
@@ -82,13 +83,13 @@ export default class PauseScene extends Phaser.Scene {
 
     this.selectedIdx = 0;
     this.items = [];
-    const startY = cy - 178;
-    const gapY = 43;
+    const startY = cy - 188;
+    const gapY = 40;
 
     specs.forEach((spec, idx) => {
       const y = startY + idx * gapY;
       const box = this.add
-        .rectangle(cx, y, 396, 36, hexToInt(PALETTE.bgDeep), 0.94)
+        .rectangle(cx, y, 396, 34, hexToInt(PALETTE.bgDeep), 0.94)
         .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.65)
         .setInteractive({ useHandCursor: true });
 
@@ -102,8 +103,11 @@ export default class PauseScene extends Phaser.Scene {
         .setOrigin(0.5);
 
       box.on('pointerover', () => {
-        this.selectedIdx = idx;
-        this._refresh();
+        if (this.selectedIdx !== idx) {
+          this.selectedIdx = idx;
+          audioSynth.playHover();
+          this._refresh();
+        }
       });
       box.on('pointerdown', () => {
         audioSynth.resume();
@@ -115,7 +119,7 @@ export default class PauseScene extends Phaser.Scene {
     });
 
     this.add
-      .text(cx, cy + 250, 'ESC / P: RESUME   M: MUTE   N: MUSIC', {
+      .text(cx, cy + 258, 'ESC / P: RESUME   M: MUTE   N: MUSIC', {
         fontFamily: FONT_FAMILY,
         fontSize: '9px',
         color: PALETTE.cyan
@@ -187,6 +191,16 @@ export default class PauseScene extends Phaser.Scene {
     this.scene.stop('GameScene');
     this.scene.stop();
     this.scene.start('LevelSelectScene');
+  }
+
+  _goHome() {
+    musicEngine.stopForRewind();
+    if (this.scene.isActive('HudScene') || this.scene.isPaused('HudScene')) {
+      this.scene.stop('HudScene');
+    }
+    this.scene.stop('GameScene');
+    this.scene.stop();
+    this.scene.start('TitleScene', { showMenu: true });
   }
 
   _goHardLightShowcase() {
