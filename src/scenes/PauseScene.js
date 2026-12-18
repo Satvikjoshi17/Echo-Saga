@@ -1,10 +1,13 @@
 import Phaser from 'phaser';
 import { CANVAS_WIDTH, CANVAS_HEIGHT, PALETTE, FONT_FAMILY } from '../config.js';
 import { audioSynth } from '../systems/AudioSynth.js';
+import { musicEngine } from '../systems/MusicEngine.js';
 import {
   loadSaveData,
   setMutedPreference,
-  setReduceEffectsPreference
+  setReduceEffectsPreference,
+  setMusicEnabledPreference,
+  setSfxEnabledPreference
 } from '../systems/Storage.js';
 
 function hexToInt(hex) {
@@ -21,6 +24,8 @@ export default class PauseScene extends Phaser.Scene {
     this.onResumeCallback = typeof data?.onResume === 'function' ? data.onResume : null;
     this.onReduceEffectsCallback =
       typeof data?.onReduceEffects === 'function' ? data.onReduceEffects : null;
+    this.onAudioPrefsChangedCallback =
+      typeof data?.onAudioPrefsChanged === 'function' ? data.onAudioPrefsChanged : null;
   }
 
   create() {
@@ -29,6 +34,8 @@ export default class PauseScene extends Phaser.Scene {
 
     const save = loadSaveData();
     this.muted = Boolean(this.registry.get('muted') ?? save.muted);
+    this.musicOn = Boolean(this.registry.get('musicOn') ?? save.musicOn);
+    this.sfxOn = Boolean(this.registry.get('sfxOn') ?? save.sfxOn);
     this.reduceEffects = Boolean(this.registry.get('reduceEffects') ?? save.reduceEffects);
 
     this.add
@@ -36,11 +43,11 @@ export default class PauseScene extends Phaser.Scene {
       .setInteractive();
 
     this.add
-      .rectangle(cx, cy, 480, 430, hexToInt(PALETTE.bgMid), 0.96)
+      .rectangle(cx, cy, 480, 496, hexToInt(PALETTE.bgMid), 0.96)
       .setStrokeStyle(3, hexToInt(PALETTE.cyan), 0.9);
 
     this.add
-      .text(cx, cy - 166, 'PAUSED', {
+      .text(cx, cy - 202, 'PAUSED', {
         fontFamily: FONT_FAMILY,
         fontSize: '28px',
         color: PALETTE.orange,
@@ -53,7 +60,9 @@ export default class PauseScene extends Phaser.Scene {
       { label: 'RESUME', action: () => this._resumeGame() },
       { label: 'RESTART LEVEL', action: () => this._restartLevel() },
       { label: 'LEVEL SELECT', action: () => this._goLevelSelect() },
-      { label: () => `SOUND: ${this.muted ? 'OFF' : 'ON'}`, action: () => this._toggleMute() },
+      { label: () => `SOUND (ALL): ${this.muted ? 'OFF' : 'ON'}`, action: () => this._toggleMute() },
+      { label: () => `MUSIC (N): ${this.musicOn ? 'ON' : 'OFF'}`, action: () => this._toggleMusic() },
+      { label: () => `SFX: ${this.sfxOn ? 'ON' : 'OFF'}`, action: () => this._toggleSfx() },
       {
         label: () => `REDUCE EFFECTS: ${this.reduceEffects ? 'ON' : 'OFF'}`,
         action: () => this._toggleReduceEffects()
@@ -62,13 +71,13 @@ export default class PauseScene extends Phaser.Scene {
 
     this.selectedIdx = 0;
     this.items = [];
-    const startY = cy - 92;
-    const gapY = 58;
+    const startY = cy - 134;
+    const gapY = 50;
 
     specs.forEach((spec, idx) => {
       const y = startY + idx * gapY;
       const box = this.add
-        .rectangle(cx, y, 390, 44, hexToInt(PALETTE.bgDeep), 0.94)
+        .rectangle(cx, y, 390, 42, hexToInt(PALETTE.bgDeep), 0.94)
         .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.65)
         .setInteractive({ useHandCursor: true });
 
@@ -95,9 +104,9 @@ export default class PauseScene extends Phaser.Scene {
     });
 
     this.add
-      .text(cx, cy + 186, 'ESC / P: RESUME', {
+      .text(cx, cy + 216, 'ESC / P: RESUME   M: MUTE   N: MUSIC', {
         fontFamily: FONT_FAMILY,
-        fontSize: '10px',
+        fontSize: '9px',
         color: PALETTE.cyan
       })
       .setOrigin(0.5);
@@ -120,6 +129,9 @@ export default class PauseScene extends Phaser.Scene {
         this._refresh();
       } else if (k === 'm' || k === 'M') {
         this._toggleMute();
+      } else if (k === 'n' || k === 'N') {
+        audioSynth.play('ui_click');
+        this._toggleMusic();
       } else if (k === 'Enter' || k === ' ') {
         audioSynth.play('ui_click');
         this.items[this.selectedIdx].spec.action();
@@ -147,6 +159,7 @@ export default class PauseScene extends Phaser.Scene {
   }
 
   _restartLevel() {
+    musicEngine.stopForRewind();
     if (this.scene.isActive('HudScene') || this.scene.isPaused('HudScene')) {
       this.scene.stop('HudScene');
     }
@@ -156,6 +169,7 @@ export default class PauseScene extends Phaser.Scene {
   }
 
   _goLevelSelect() {
+    musicEngine.stopForRewind();
     if (this.scene.isActive('HudScene') || this.scene.isPaused('HudScene')) {
       this.scene.stop('HudScene');
     }
@@ -171,6 +185,26 @@ export default class PauseScene extends Phaser.Scene {
     setMutedPreference(this.muted);
     if (!this.muted) audioSynth.play('ui_click');
     this.items[3].txt.setText(this.items[3].spec.label());
+    if (this.onAudioPrefsChangedCallback) this.onAudioPrefsChangedCallback();
+  }
+
+  _toggleMusic() {
+    this.musicOn = !this.musicOn;
+    this.registry.set('musicOn', this.musicOn);
+    musicEngine.setMusicEnabled(this.musicOn);
+    setMusicEnabledPreference(this.musicOn);
+    this.items[4].txt.setText(this.items[4].spec.label());
+    if (this.onAudioPrefsChangedCallback) this.onAudioPrefsChangedCallback();
+  }
+
+  _toggleSfx() {
+    this.sfxOn = !this.sfxOn;
+    this.registry.set('sfxOn', this.sfxOn);
+    audioSynth.setSfxEnabled(this.sfxOn);
+    setSfxEnabledPreference(this.sfxOn);
+    if (this.sfxOn) audioSynth.play('ui_click');
+    this.items[5].txt.setText(this.items[5].spec.label());
+    if (this.onAudioPrefsChangedCallback) this.onAudioPrefsChangedCallback();
   }
 
   _toggleReduceEffects() {
@@ -180,7 +214,7 @@ export default class PauseScene extends Phaser.Scene {
     if (this.onReduceEffectsCallback) {
       this.onReduceEffectsCallback(this.reduceEffects);
     }
-    this.items[4].txt.setText(this.items[4].spec.label());
+    this.items[6].txt.setText(this.items[6].spec.label());
   }
 
   _refresh() {

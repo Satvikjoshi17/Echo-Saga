@@ -3,6 +3,7 @@ import { CANVAS_WIDTH, CANVAS_HEIGHT, PALETTE, FONT_FAMILY } from '../config.js'
 import { generateTextures } from '../render/Textures.js';
 import { loadSaveData } from '../systems/Storage.js';
 import { audioSynth } from '../systems/AudioSynth.js';
+import { musicEngine } from '../systems/MusicEngine.js';
 import { LEVELS } from '../core/levels.js';
 import { validateAllLevels } from '../core/LevelParser.js';
 
@@ -32,7 +33,11 @@ export default class BootScene extends Phaser.Scene {
     const save = loadSaveData();
     this.registry.set('muted', save.muted);
     this.registry.set('reduceEffects', save.reduceEffects);
+    this.registry.set('musicOn', save.musicOn);
+    this.registry.set('sfxOn', save.sfxOn);
     audioSynth.setMuted(save.muted);
+    audioSynth.setSfxEnabled(save.sfxOn);
+    musicEngine.setMusicEnabled(save.musicOn);
 
     try {
       if (typeof document !== 'undefined' && document.fonts && document.fonts.load) {

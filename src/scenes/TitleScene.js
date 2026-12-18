@@ -10,9 +10,11 @@ import { LEVELS } from '../core/levels.js';
 import {
   getContinueLevelIndex,
   loadSaveData,
-  setMutedPreference
+  setMutedPreference,
+  setMusicEnabledPreference
 } from '../systems/Storage.js';
 import { audioSynth } from '../systems/AudioSynth.js';
+import { musicEngine } from '../systems/MusicEngine.js';
 import { ParallaxBackground } from '../render/Effects.js';
 
 function hexToInt(hex) {
@@ -68,6 +70,11 @@ export default class TitleScene extends Phaser.Scene {
     const continueIdx = getContinueLevelIndex(LEVELS);
     const save = loadSaveData();
     this.muted = save.muted;
+    this.musicOn = save.musicOn;
+    this._ambientStarted = false;
+    audioSynth.setMuted(this.muted);
+    audioSynth.setSfxEnabled(save.sfxOn);
+    musicEngine.setMusicEnabled(this.musicOn);
 
     const menuSpecs = [
       {
@@ -118,6 +125,7 @@ export default class TitleScene extends Phaser.Scene {
       });
       box.on('pointerdown', () => {
         audioSynth.resume();
+        this._maybeStartAmbient();
         audioSynth.play('ui_click');
         spec.action();
       });
@@ -139,8 +147,15 @@ export default class TitleScene extends Phaser.Scene {
 
     this._refreshSelection();
 
+    this._onAnyPointer = () => {
+      audioSynth.resume();
+      this._maybeStartAmbient();
+    };
+    this.input.on('pointerdown', this._onAnyPointer);
+
     this._onKeyDown = (event) => {
       audioSynth.resume();
+      this._maybeStartAmbient();
       const code = event.key;
       if (code === 'ArrowUp' || code === 'w' || code === 'W') {
         this.selectedIdx = (this.selectedIdx + this.menuItems.length - 1) % this.menuItems.length;
@@ -155,11 +170,26 @@ export default class TitleScene extends Phaser.Scene {
         this.menuItems[this.selectedIdx].spec.action();
       } else if (code === 'm' || code === 'M') {
         this._toggleMute();
+      } else if (code === 'n' || code === 'N') {
+        this.musicOn = !this.musicOn;
+        this.registry.set('musicOn', this.musicOn);
+        musicEngine.setMusicEnabled(this.musicOn);
+        setMusicEnabledPreference(this.musicOn);
+        audioSynth.play('ui_click');
+        if (this.musicOn) {
+          this._ambientStarted = false;
+          this._maybeStartAmbient();
+        }
       }
     };
 
     this.input.keyboard.on('keydown', this._onKeyDown);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      musicEngine.stopForRewind();
+      if (this._onAnyPointer) {
+        this.input.off('pointerdown', this._onAnyPointer);
+        this._onAnyPointer = null;
+      }
       if (this.input.keyboard && this._onKeyDown) {
         this.input.keyboard.off('keydown', this._onKeyDown);
       }
@@ -207,12 +237,23 @@ export default class TitleScene extends Phaser.Scene {
       .setDepth(8);
   }
 
+  _maybeStartAmbient() {
+    if (this._ambientStarted || this.muted || !musicEngine.musicEnabled) return;
+    const ctx = audioSynth.getContext();
+    if (!ctx) return;
+    this._ambientStarted = true;
+    musicEngine.startTitleAmbient();
+  }
+
   _toggleMute() {
     this.muted = !this.muted;
     this.registry.set('muted', this.muted);
     audioSynth.setMuted(this.muted);
     setMutedPreference(this.muted);
-    if (!this.muted) audioSynth.play('ui_click');
+    if (!this.muted) {
+      audioSynth.play('ui_click');
+      this._maybeStartAmbient();
+    }
     const soundItem = this.menuItems[3];
     soundItem.txt.setText(soundItem.spec.label());
   }
