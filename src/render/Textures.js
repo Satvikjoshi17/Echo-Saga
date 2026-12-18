@@ -409,26 +409,55 @@ export function generateTextures(scene) {
 
   if (!scene.textures.exists('door_closed_tile')) {
     const g = scene.make.graphics({ x: 0, y: 0, add: false });
-    g.fillStyle(orange, 1);
-    g.fillRect(6, 0, 28, TILE_SIZE);
-    // Diagonal hazard stripes in deep navy for shape/pattern clarity
+    // Deep armored frame
     g.fillStyle(bgDeep, 1);
-    for (let y = -12; y < TILE_SIZE + 12; y += 12) {
-      g.fillTriangle(6, y, 34, y + 12, 34, y + 18);
-      g.fillTriangle(6, y, 34, y + 18, 6, y + 6);
+    g.fillRect(6, 0, 28, TILE_SIZE);
+    // Warm amber energy barrier core
+    g.fillStyle(orange, 0.92);
+    g.fillRect(9, 2, 22, TILE_SIZE - 4);
+    // Diagonal dark-navy chevron lock bars
+    g.fillStyle(bgDeep, 0.92);
+    for (let y = -10; y < TILE_SIZE + 10; y += 12) {
+      g.fillTriangle(9, y, 31, y + 10, 31, y + 15);
+      g.fillTriangle(9, y, 31, y + 15, 9, y + 5);
     }
-    g.lineStyle(2, white, 0.85);
-    g.strokeRect(7, 1, 26, TILE_SIZE - 2);
+    // Glowing inner vertical laser seam + metallic side rails & rivets
+    g.fillStyle(white, 0.55);
+    g.fillRect(19, 2, 2, TILE_SIZE - 4);
+    g.fillStyle(bgMid, 1);
+    g.fillRect(5, 0, 4, TILE_SIZE);
+    g.fillRect(31, 0, 4, TILE_SIZE);
+    g.lineStyle(1.5, orange, 0.95);
+    g.strokeRect(6, 1, 28, TILE_SIZE - 2);
+    g.fillStyle(white, 0.9);
+    g.fillRect(6, 4, 2, 2);
+    g.fillRect(32, 4, 2, 2);
+    g.fillRect(6, TILE_SIZE - 6, 2, 2);
+    g.fillRect(32, TILE_SIZE - 6, 2, 2);
     g.generateTexture('door_closed_tile', TILE_SIZE, TILE_SIZE);
     g.destroy();
   }
 
   if (!scene.textures.exists('door_open_tile')) {
     const g = scene.make.graphics({ x: 0, y: 0, add: false });
-    g.lineStyle(2, cyan, 0.45);
-    g.strokeRect(7, 1, 26, TILE_SIZE - 2);
-    g.fillStyle(cyan, 0.08);
-    g.fillRect(9, 2, 22, TILE_SIZE - 4);
+    // Holographic cyan side pylons + soft archway field
+    g.fillStyle(cyan, 0.1);
+    g.fillRect(9, 1, 22, TILE_SIZE - 2);
+    g.fillStyle(cyan, 0.35);
+    g.fillRect(12, 4, 16, 1);
+    g.fillRect(12, 16, 16, 1);
+    g.fillRect(12, 28, 16, 1);
+    g.fillStyle(bgMid, 0.95);
+    g.fillRect(5, 0, 4, TILE_SIZE);
+    g.fillRect(31, 0, 4, TILE_SIZE);
+    g.fillStyle(cyan, 0.85);
+    g.fillRect(8, 2, 2, TILE_SIZE - 4);
+    g.fillRect(30, 2, 2, TILE_SIZE - 4);
+    g.fillStyle(white, 0.8);
+    g.fillRect(6, 4, 2, 2);
+    g.fillRect(32, 4, 2, 2);
+    g.fillRect(6, TILE_SIZE - 6, 2, 2);
+    g.fillRect(32, TILE_SIZE - 6, 2, 2);
     g.generateTexture('door_open_tile', TILE_SIZE, TILE_SIZE);
     g.destroy();
   }

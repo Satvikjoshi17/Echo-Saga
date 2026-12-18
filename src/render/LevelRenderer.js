@@ -175,6 +175,7 @@ export class LevelRenderer {
     for (let d = 0; d < doorsList.length; d++) {
       const door = doorsList[d];
       const closedSprites = [];
+      const openSprites = [];
       let minY = Infinity;
       let maxY = -Infinity;
       let centerX = 0;
@@ -185,6 +186,7 @@ export class LevelRenderer {
           .setOrigin(0, 0)
           .setDepth(30);
         this.objects.push(openFrame);
+        openSprites.push(openFrame);
 
         const closedTile = this.scene.add
           .image(tile.x + TILE_SIZE / 2, tile.y, 'door_closed_tile')
@@ -197,6 +199,17 @@ export class LevelRenderer {
         if (tile.y + tile.h > maxY) maxY = tile.y + tile.h;
         centerX = tile.x + TILE_SIZE / 2;
       }
+
+      // Metallic top lintel & bottom threshold caps on door pillars
+      const topCap = this.scene.add
+        .rectangle(centerX, minY + 2, 34, 4, hexToInt(PALETTE.stone), 1)
+        .setStrokeStyle(1, hexToInt(PALETTE.cyan), 0.7)
+        .setDepth(32);
+      const botCap = this.scene.add
+        .rectangle(centerX, maxY - 2, 34, 4, hexToInt(PALETTE.stone), 1)
+        .setStrokeStyle(1, hexToInt(PALETTE.cyan), 0.7)
+        .setDepth(32);
+      this.objects.push(topCap, botCap);
 
       const padRef = door.triggerRefs.find((r) => r.type === 'pad') || null;
       let timerBg = null;
@@ -217,6 +230,7 @@ export class LevelRenderer {
 
       this.doorViews.push({
         closedSprites,
+        openSprites,
         slideProgress: 0, // 0 = closed, 1 = open
         padRef,
         timerBg,
@@ -233,18 +247,26 @@ export class LevelRenderer {
       this.objects.push(spr);
     }
 
-    // Exit portal (3 rotating concentric rings)
+    // Exit portal (soft radial beacon + 3 rotating concentric rings + core spark)
     const ex = exit.x + TILE_SIZE / 2;
     const ey = exit.y + TILE_SIZE / 2;
+    const aura = this.scene.add
+      .image(ex, ey, 'light_radial')
+      .setScale(0.45)
+      .setTint(hexToInt(PALETTE.cyan))
+      .setAlpha(0.32)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(38);
     const glow = this.scene.add
-      .circle(ex, ey, 20, hexToInt(PALETTE.cyan), 0.16)
+      .circle(ex, ey, 20, hexToInt(PALETTE.cyan), 0.18)
       .setDepth(39);
     const ring0 = this.scene.add.image(ex, ey, 'exit_ring_0').setDepth(40);
     const ring1 = this.scene.add.image(ex, ey, 'exit_ring_1').setDepth(41);
     const ring2 = this.scene.add.image(ex, ey, 'exit_ring_2').setDepth(42);
     this.exitRings = [ring0, ring1, ring2];
     this.exitGlow = glow;
-    this.objects.push(glow, ring0, ring1, ring2);
+    this.exitAura = aura;
+    this.objects.push(aura, glow, ring0, ring1, ring2);
   }
 
   sync(worldState, padDurationTicks, dtSec) {
@@ -287,10 +309,14 @@ export class LevelRenderer {
 
       const scaleY = Math.max(0, 1 - view.slideProgress);
       const visible = scaleY > 0.02;
+      const openAlpha = 0.45 + 0.45 * view.slideProgress + 0.08 * Math.sin(this.platePulseTime * 0.8 + d);
       for (let t = 0; t < view.closedSprites.length; t++) {
         const spr = view.closedSprites[t];
         spr.setVisible(visible);
         spr.setScale(1, scaleY);
+        if (view.openSprites && view.openSprites[t]) {
+          view.openSprites[t].setAlpha(openAlpha);
+        }
       }
 
       if (view.padRef !== null && padDurationTicks > 0) {
@@ -307,7 +333,12 @@ export class LevelRenderer {
     this.exitRings[0].rotation += dtSec * 1.4;
     this.exitRings[1].rotation -= dtSec * 2.1;
     this.exitRings[2].rotation += dtSec * 3.0;
-    this.exitGlow.setScale(1 + 0.08 * Math.sin(this.exitRings[0].rotation * 2));
+    const pulse = Math.sin(this.exitRings[0].rotation * 2);
+    this.exitGlow.setScale(1 + 0.08 * pulse);
+    if (this.exitAura) {
+      this.exitAura.setScale(0.45 + 0.05 * pulse);
+      this.exitAura.setAlpha(0.28 + 0.08 * pulse);
+    }
   }
 
   destroy() {
