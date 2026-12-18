@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { CANVAS_WIDTH, CANVAS_HEIGHT, PALETTE, FONT_FAMILY } from '../config.js';
 import { LEVELS } from '../core/levels.js';
+import { countMedals } from '../core/Medals.js';
 import { loadSaveData, setMutedPreference } from '../systems/Storage.js';
 import { buildEndingShareText, copyToClipboard } from '../systems/Share.js';
 import { audioSynth } from '../systems/AudioSynth.js';
@@ -61,12 +62,18 @@ export default class EndingScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(12);
 
+    const totalMedals = countMedals(save.medals);
     this.add
-      .text(cx, 184, `TOTAL STARS: ${totalStars} / ${LEVELS.length * 3}    TOTAL CHAPTERS: ${totalChapters} (PAR ${totalPar})`, {
-        fontFamily: FONT_FAMILY,
-        fontSize: '13px',
-        color: PALETTE.white
-      })
+      .text(
+        cx,
+        184,
+        `STARS: ${totalStars}/${LEVELS.length * 3}   CHAPTERS: ${totalChapters} (PAR ${totalPar})   MEDALS: ${totalMedals}/${LEVELS.length * 2}`,
+        {
+          fontFamily: FONT_FAMILY,
+          fontSize: '12px',
+          color: PALETTE.white
+        }
+      )
       .setOrigin(0.5)
       .setDepth(12);
 
@@ -111,6 +118,19 @@ export default class EndingScene extends Phaser.Scene {
         })
         .setOrigin(0.5, 0.5)
         .setDepth(12);
+
+      const m = save.medals?.[lvl.id];
+      if (m && (m.swift || m.flawless)) {
+        const mTxt = m.swift && m.flawless ? 'S+F' : m.swift ? 'S' : 'F';
+        this.add
+          .text(cx + 286, y, mTxt, {
+            fontFamily: FONT_FAMILY,
+            fontSize: '9px',
+            color: PALETTE.grassTop
+          })
+          .setOrigin(0.5, 0.5)
+          .setDepth(12);
+      }
 
       this.add
         .text(cx + 390, y, starsStr, {

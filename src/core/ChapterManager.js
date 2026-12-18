@@ -75,6 +75,8 @@ export class ChapterManager {
     this.completedRecordings = null;
     this.chapterNumber = 1;
     this.chapterRetries = 0;
+    this.totalDeaths = 0;
+    this.totalRetriesOrUndos = 0;
     this.starsEarned = 0;
     this._beginCurrentChapter();
   }
@@ -82,6 +84,7 @@ export class ChapterManager {
   retryChapter() {
     if (this.state === 'won') return false;
     this.chapterRetries++;
+    this.totalRetriesOrUndos++;
     this._beginCurrentChapter();
     return true;
   }
@@ -92,6 +95,7 @@ export class ChapterManager {
     this.echoes.pop();
     this.chapterNumber = this.echoes.length + 1;
     this.chapterRetries = 0;
+    this.totalRetriesOrUndos++;
     this._beginCurrentChapter();
     return true;
   }
@@ -171,6 +175,7 @@ export class ChapterManager {
     }
 
     if (result === 'dead') {
+      this.totalDeaths++;
       if (this.deathTicks > 0) {
         this.state = 'dying';
         this.deathTimer = this.deathTicks;

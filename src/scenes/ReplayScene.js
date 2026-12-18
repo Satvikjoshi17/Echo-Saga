@@ -14,6 +14,7 @@ import { LEVELS } from '../core/levels.js';
 import { parseLevel } from '../core/LevelParser.js';
 import { Playback } from '../core/Playback.js';
 import { toRoman } from '../core/ChapterManager.js';
+import { formatMedalLabels } from '../core/Medals.js';
 import { analyzeDirectorsCut, directorsCutActive, letterboxBarHeight } from '../core/DirectorsCut.js';
 import { LevelRenderer } from '../render/LevelRenderer.js';
 import { ActorSprites } from '../render/ActorSprites.js';
@@ -48,6 +49,7 @@ export default class ReplayScene extends Phaser.Scene {
     this.recordings = data?.recordings || [];
     this.chaptersUsed = data?.chaptersUsed || this.recordings.length || 1;
     this.stars = data?.stars || 1;
+    this.medals = data?.medals || { swift: false, flawless: false };
     this.coldOpenAutoAdvance = Boolean(data?.coldOpenAutoAdvance);
   }
 
@@ -306,6 +308,25 @@ export default class ReplayScene extends Phaser.Scene {
       this.layerNoteIcons.push(note);
     }
 
+    // Earned Swift / Flawless medal badges flanking the stars
+    const medalDefs = [];
+    if (this.medals.swift) medalDefs.push({ label: 'SWIFT', color: PALETTE.cyan, x: cx - 220 });
+    if (this.medals.flawless) medalDefs.push({ label: 'FLAWLESS', color: PALETTE.grassTop, x: cx + 220 });
+    for (const m of medalDefs) {
+      this.add
+        .rectangle(m.x, cardY - 22, 118, 22, hexToInt(PALETTE.bgMid), 0.96)
+        .setStrokeStyle(1.5, hexToInt(m.color), 0.95)
+        .setDepth(101);
+      this.add
+        .text(m.x, cardY - 22, m.label, {
+          fontFamily: FONT_FAMILY,
+          fontSize: '9px',
+          color: m.color
+        })
+        .setOrigin(0.5)
+        .setDepth(102);
+    }
+
     const isLastLevel = this.levelIndex >= LEVELS.length - 1;
     const canRecordClip = isClipRecordingSupported(this.sys?.game?.canvas);
     const row1Defs = [
@@ -486,7 +507,8 @@ export default class ReplayScene extends Phaser.Scene {
       parsedLevel: this.parsedLevel,
       recordings: this.recordings,
       chaptersUsed: this.chaptersUsed,
-      stars: this.stars
+      stars: this.stars,
+      medals: formatMedalLabels(this.medals)
     });
     if (this.shareStatusText && this.shareStatusText.scene) {
       this.shareStatusText.setColor(ok ? PALETTE.grassTop : PALETTE.danger);

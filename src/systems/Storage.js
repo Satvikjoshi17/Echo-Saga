@@ -4,6 +4,7 @@ const DEFAULT_SAVE = {
   unlocked: 1,
   stars: {},
   bestChapters: {},
+  medals: {},
   muted: false,
   reduceEffects: false,
   highContrast: false,
@@ -13,14 +14,29 @@ const DEFAULT_SAVE = {
   tips: {}
 };
 
+function normalizeMedalsMap(rawMedals) {
+  const out = {};
+  if (!rawMedals || typeof rawMedals !== 'object') return out;
+  for (const key of Object.keys(rawMedals)) {
+    const val = rawMedals[key];
+    if (val && typeof val === 'object') {
+      out[key] = {
+        swift: Boolean(val.swift),
+        flawless: Boolean(val.flawless)
+      };
+    }
+  }
+  return out;
+}
+
 export function loadSaveData() {
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
-      return { ...DEFAULT_SAVE, stars: {}, bestChapters: {}, tips: {} };
+      return { ...DEFAULT_SAVE, stars: {}, bestChapters: {}, medals: {}, tips: {} };
     }
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      return { ...DEFAULT_SAVE, stars: {}, bestChapters: {}, tips: {} };
+      return { ...DEFAULT_SAVE, stars: {}, bestChapters: {}, medals: {}, tips: {} };
     }
     const parsed = JSON.parse(raw);
     const stars = parsed.stars && typeof parsed.stars === 'object' ? { ...parsed.stars } : {};
@@ -36,6 +52,7 @@ export function loadSaveData() {
         parsed.bestChapters && typeof parsed.bestChapters === 'object'
           ? { ...parsed.bestChapters }
           : {},
+      medals: normalizeMedalsMap(parsed.medals),
       muted: Boolean(parsed.muted),
       reduceEffects: Boolean(parsed.reduceEffects),
       highContrast: Boolean(parsed.highContrast),
@@ -45,7 +62,7 @@ export function loadSaveData() {
       tips: parsed.tips && typeof parsed.tips === 'object' ? { ...parsed.tips } : {}
     };
   } catch {
-    return { ...DEFAULT_SAVE, stars: {}, bestChapters: {}, tips: {} };
+    return { ...DEFAULT_SAVE, stars: {}, bestChapters: {}, medals: {}, tips: {} };
   }
 }
 
@@ -61,7 +78,7 @@ export function saveSaveData(data) {
   }
 }
 
-export function recordLevelClear(levelId, stars, chaptersUsed, totalLevels = 9) {
+export function recordLevelClear(levelId, stars, chaptersUsed, totalLevels = 9, runMedals = null) {
   const data = loadSaveData();
   const prevStars = Number(data.stars[levelId] || 0);
   if (stars > prevStars) {
@@ -70,6 +87,13 @@ export function recordLevelClear(levelId, stars, chaptersUsed, totalLevels = 9) 
   const prevBest = data.bestChapters[levelId];
   if (typeof prevBest !== 'number' || chaptersUsed < prevBest) {
     data.bestChapters[levelId] = chaptersUsed;
+  }
+  if (runMedals && typeof runMedals === 'object') {
+    const prevMedals = data.medals[levelId] || { swift: false, flawless: false };
+    data.medals[levelId] = {
+      swift: Boolean(prevMedals.swift || runMedals.swift),
+      flawless: Boolean(prevMedals.flawless || runMedals.flawless)
+    };
   }
   if (levelId >= data.unlocked && levelId < totalLevels) {
     data.unlocked = levelId + 1;
