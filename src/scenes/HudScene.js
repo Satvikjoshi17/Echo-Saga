@@ -15,6 +15,7 @@ import {
 } from '../core/Simulation.js';
 import { loadSaveData } from '../systems/Storage.js';
 import { audioSynth } from '../systems/AudioSynth.js';
+import { drawPauseIcon, drawHomeIcon, drawFullscreenIcon } from '../render/HudIcons.js';
 
 function hexToInt(hex) {
   return Number.parseInt(hex.slice(1), 16);
@@ -108,30 +109,39 @@ export default class HudScene extends Phaser.Scene {
       .setOrigin(1, 0.5)
       .setDepth(10);
 
+    this.hintContainer = this.add.container(CANVAS_WIDTH / 2, 68).setDepth(110).setVisible(false);
     this.hintBg = this.add
-      .rectangle(CANVAS_WIDTH / 2, 60, 760, 28, hexToInt(PALETTE.bgDeep), 0.94)
-      .setStrokeStyle(1, hexToInt(PALETTE.cyan), 0.85)
-      .setDepth(110)
-      .setVisible(false);
+      .rectangle(0, 0, 560, 44, hexToInt(PALETTE.bgDeep), 0.94)
+      .setStrokeStyle(1.5, hexToInt(PALETTE.cyan), 0.85);
+    this.hintAccentBar = this.add.rectangle(-278, 0, 4, 44, hexToInt(PALETTE.cyan), 1);
+    this.hintTagText = this.add
+      .text(0, -10, 'TIP', {
+        fontFamily: FONT_FAMILY,
+        fontSize: '8px',
+        color: PALETTE.cyan
+      })
+      .setOrigin(0, 0.5);
     this.hintText = this.add
-      .text(CANVAS_WIDTH / 2, 60, '', {
+      .text(0, 6, '', {
         fontFamily: FONT_FAMILY,
         fontSize: '10px',
         color: PALETTE.white,
-        align: 'center'
+        align: 'left',
+        lineSpacing: 6,
+        wordWrap: { width: 520, useAdvancedWrap: true }
       })
-      .setOrigin(0.5)
-      .setDepth(111)
-      .setVisible(false);
+      .setOrigin(0, 0.5);
+    this.hintContainer.add([this.hintBg, this.hintAccentBar, this.hintTagText, this.hintText]);
+    this._lastHintKey = '';
 
-    this.introContainer = this.add.container(CANVAS_WIDTH / 2, 126).setDepth(120).setAlpha(0);
+    this.introContainer = this.add.container(CANVAS_WIDTH / 2, 168).setDepth(120).setAlpha(0);
     const introBg = this.add
-      .rectangle(0, 0, 860, 74, hexToInt(PALETTE.bgDeep), 0.92)
+      .rectangle(0, 0, 700, 82, hexToInt(PALETTE.bgDeep), 0.94)
       .setStrokeStyle(2, hexToInt(PALETTE.orange), 0.9);
     const introChapter = this.add
-      .text(0, -16, `${this.parsedLevel.chapterTitle.toUpperCase()} — ${this.parsedLevel.name.toUpperCase()}`, {
+      .text(0, -18, `${this.parsedLevel.chapterTitle.toUpperCase()} — ${this.parsedLevel.name.toUpperCase()}`, {
         fontFamily: FONT_FAMILY,
-        fontSize: '13px',
+        fontSize: '12px',
         color: PALETTE.orange
       })
       .setOrigin(0.5);
@@ -141,7 +151,8 @@ export default class HudScene extends Phaser.Scene {
         fontSize: '10px',
         color: PALETTE.white,
         align: 'center',
-        wordWrap: { width: 820 }
+        lineSpacing: 5,
+        wordWrap: { width: 650, useAdvancedWrap: true }
       })
       .setOrigin(0.5);
     this.introContainer.add([introBg, introChapter, introBody]);
@@ -255,15 +266,18 @@ export default class HudScene extends Phaser.Scene {
       this.emitter.on('hud:toast', this._onToast);
     }
 
-    this.captionContainer = this.add.container(CANVAS_WIDTH / 2, 92).setDepth(125).setAlpha(0);
+    this.captionContainer = this.add.container(CANVAS_WIDTH / 2, 68).setDepth(125).setAlpha(0);
     this.captionBg = this.add
-      .rectangle(0, 0, 360, 28, hexToInt(PALETTE.bgDeep), 0.9)
-      .setStrokeStyle(1, hexToInt(PALETTE.cyan), 0.85);
+      .rectangle(0, 0, 380, 34, hexToInt(PALETTE.bgDeep), 0.92)
+      .setStrokeStyle(1.5, hexToInt(PALETTE.cyan), 0.85);
     this.captionText = this.add
       .text(0, 0, '', {
         fontFamily: FONT_FAMILY,
         fontSize: '10px',
-        color: PALETTE.white
+        color: PALETTE.white,
+        align: 'center',
+        lineSpacing: 5,
+        wordWrap: { width: 480, useAdvancedWrap: true }
       })
       .setOrigin(0.5);
     this.captionContainer.add([this.captionBg, this.captionText]);
@@ -289,20 +303,23 @@ export default class HudScene extends Phaser.Scene {
     } else if (!this.coldOpen) {
       this._showIntroBanner();
     }
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
 
-    this.toastContainer = this.add.container(CANVAS_WIDTH / 2, 98).setDepth(130).setAlpha(0);
+    this.toastContainer = this.add.container(CANVAS_WIDTH / 2, 66).setDepth(130).setAlpha(0);
     this.toastBg = this.add
-      .rectangle(0, 0, 220, 28, hexToInt(PALETTE.bgDeep), 0.95)
-      .setStrokeStyle(1, hexToInt(PALETTE.orange), 0.9);
+      .rectangle(0, 0, 260, 34, hexToInt(PALETTE.bgDeep), 0.95)
+      .setStrokeStyle(1.5, hexToInt(PALETTE.orange), 0.9);
+    this.toastAccentBar = this.add.rectangle(-128, 0, 4, 34, hexToInt(PALETTE.orange), 1);
     this.toastText = this.add
       .text(0, 0, '', {
         fontFamily: FONT_FAMILY,
-        fontSize: '11px',
-        color: PALETTE.orange
+        fontSize: '10px',
+        color: PALETTE.white,
+        align: 'center',
+        lineSpacing: 5,
+        wordWrap: { width: 460, useAdvancedWrap: true }
       })
       .setOrigin(0.5);
-    this.toastContainer.add([this.toastBg, this.toastText]);
+    this.toastContainer.add([this.toastBg, this.toastAccentBar, this.toastText]);
     this.toastTimer = null;
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
@@ -456,43 +473,73 @@ export default class HudScene extends Phaser.Scene {
     );
     makeHoldBtn(1196, 590, 108, 'UP', 'jump', PALETTE.cyan);
 
-    // Top-right quick utility buttons (Fullscreen shown only on supported platforms)
+    // Top-right crisp icon utility bar (always available on desktop & mobile)
+    const makeIconBtn = (x, y, w, h, accentHex, drawFn, onTap, alwaysShow = true) => {
+      const box = this.add
+        .rectangle(x, y, w, h, hexToInt(PALETTE.bgDeep), 0.86)
+        .setStrokeStyle(1.5, hexToInt(accentHex), 0.85)
+        .setDepth(200)
+        .setInteractive({ useHandCursor: true });
+      const gfx = this.add.graphics().setDepth(201);
+      drawFn(gfx, x, y, hexToInt(accentHex));
+
+      box.on('pointerover', () => {
+        audioSynth.playHover();
+        box.setFillStyle(hexToInt(PALETTE.bgMid), 0.98);
+        box.setStrokeStyle(2, hexToInt(accentHex), 1);
+      });
+      box.on('pointerout', () => {
+        box.setFillStyle(hexToInt(PALETTE.bgDeep), 0.86);
+        box.setStrokeStyle(1.5, hexToInt(accentHex), 0.85);
+      });
+      box.on('pointerdown', (pointer) => {
+        audioSynth.resume();
+        if (pointer.wasTouch && !this.touchVisible) {
+          this._setTouchVisible(true);
+        }
+        audioSynth.play('ui_click');
+        onTap(pointer);
+        box.setFillStyle(hexToInt(accentHex), 0.28);
+      });
+      box.on('pointerup', () => box.setFillStyle(hexToInt(PALETTE.bgDeep), 0.86));
+      box.on('pointercancel', () => box.setFillStyle(hexToInt(PALETTE.bgDeep), 0.86));
+
+      const visible = alwaysShow || showTouch;
+      box.setVisible(visible);
+      gfx.setVisible(visible);
+      if (!alwaysShow) {
+        this.touchContainers.push(box, gfx);
+      }
+      return { box, gfx, x, y, accentHex };
+    };
+
     const hasFs = Boolean(this.scale && this.scale.fullscreen && this.scale.fullscreen.available);
-    const pauseX = 1236;
-    const stepX = 56;
-    makeTapBtn(
+    const btnY = 62;
+    const iconSize = 36;
+    const iconGap = 44;
+    const pauseX = 1244;
+
+    makeIconBtn(
       pauseX,
-      64,
-      48,
+      btnY,
+      iconSize,
       34,
-      'II',
-      () => this.inputController && this.inputController.triggerAction('pause'),
       PALETTE.cyan,
-      '11px',
+      (g, bx, by, col) => drawPauseIcon(g, bx, by, col),
+      () => this.inputController && this.inputController.triggerAction('pause'),
       true
     );
 
-    const homeX = pauseX - 62;
-    makeTapBtn(
-      homeX,
-      64,
-      62,
-      34,
-      'HOME',
-      () => this.emitter && this.emitter.emit('hud:home'),
-      PALETTE.orange,
-      '10px',
-      true
-    );
-
-    let nextSlotX = homeX - 62;
+    let nextSlotX = pauseX - iconGap;
     if (hasFs) {
-      this.fsButton = makeTapBtn(
+      this._lastFsState = Boolean(this.scale.isFullscreen);
+      this.fsButton = makeIconBtn(
         nextSlotX,
-        64,
-        48,
+        btnY,
+        iconSize,
         34,
-        'FS',
+        PALETTE.white,
+        (g, bx, by, col) => drawFullscreenIcon(g, bx, by, col, this._lastFsState),
         () => {
           if (this.scale.isFullscreen) {
             this.scale.stopFullscreen();
@@ -500,19 +547,30 @@ export default class HudScene extends Phaser.Scene {
             this.scale.startFullscreen();
           }
         },
-        PALETTE.white,
-        '10px',
         true
       );
-      nextSlotX -= stepX;
+      nextSlotX -= iconGap;
     } else {
       this.fsButton = null;
     }
 
+    makeIconBtn(
+      nextSlotX,
+      btnY,
+      iconSize,
+      34,
+      PALETTE.orange,
+      (g, bx, by, col) => drawHomeIcon(g, bx, by, col),
+      () => this.emitter && this.emitter.emit('hud:home'),
+      true
+    );
+
+    const stepX = 48;
+    nextSlotX -= stepX;
     makeTapBtn(
       nextSlotX,
-      64,
-      48,
+      btnY,
+      40,
       34,
       'Z',
       () => this.inputController && this.inputController.triggerAction('undo'),
@@ -522,8 +580,8 @@ export default class HudScene extends Phaser.Scene {
     );
     makeTapBtn(
       nextSlotX - stepX,
-      64,
-      48,
+      btnY,
+      40,
       34,
       'R',
       () => this.inputController && this.inputController.triggerAction('retry'),
@@ -533,8 +591,8 @@ export default class HudScene extends Phaser.Scene {
     );
     makeTapBtn(
       nextSlotX - stepX * 2,
-      64,
-      48,
+      btnY,
+      40,
       34,
       '?',
       () => {
@@ -609,16 +667,38 @@ export default class HudScene extends Phaser.Scene {
       this.toastTimer = null;
     }
     this.tweens.killTweensOf(this.toastContainer);
-    this.toastText.setText(message);
-    this.toastBg.width = Math.max(180, this.toastText.width + 32);
-    this.toastContainer.setAlpha(1);
-    const delayMs = message.length > 16 ? 2000 : 1000;
+    this.toastText.setText(String(message || ''));
+
+    const cardW = Math.min(540, Math.max(200, Math.ceil(this.toastText.width) + 46));
+    const cardH = Math.max(32, Math.ceil(this.toastText.height) + 18);
+    this.toastBg.setSize(cardW, cardH);
+    this.toastAccentBar.setPosition(-cardW / 2 + 2, 0);
+    this.toastAccentBar.setSize(4, cardH);
+
+    // Position cleanly below hint if a hint banner is currently visible
+    const hintBottom =
+      this.hintContainer && this.hintContainer.visible
+        ? this.hintContainer.y + this.hintBg.height / 2 + 8
+        : 48;
+    const targetY = hintBottom + cardH / 2;
+
+    this.toastContainer.setPosition(CANVAS_WIDTH / 2, targetY - 6);
+    this.toastContainer.setAlpha(0);
+    this.tweens.add({
+      targets: this.toastContainer,
+      y: targetY,
+      alpha: 1,
+      duration: 160,
+      ease: 'Sine.easeOut'
+    });
+
+    const delayMs = message && message.length > 22 ? 2200 : 1200;
     this.toastTimer = this.time.delayedCall(delayMs, () => {
       if (!this.toastContainer || !this.toastContainer.scene) return;
       this.tweens.add({
         targets: this.toastContainer,
         alpha: 0,
-        duration: 250
+        duration: 240
       });
     });
   }
@@ -768,15 +848,32 @@ export default class HudScene extends Phaser.Scene {
       this.captionTimer = null;
     }
     this.tweens.killTweensOf(this.captionContainer);
-    this.captionText.setText(message);
-    this.captionBg.width = Math.max(220, this.captionText.width + 32);
-    this.captionContainer.setAlpha(1);
+    this.captionText.setText(String(message || ''));
+    const cardW = Math.min(560, Math.max(220, Math.ceil(this.captionText.width) + 40));
+    const cardH = Math.max(32, Math.ceil(this.captionText.height) + 16);
+    this.captionBg.setSize(cardW, cardH);
+
+    const hintBottom =
+      this.hintContainer && this.hintContainer.visible
+        ? this.hintContainer.y + this.hintBg.height / 2 + 8
+        : 48;
+    const targetY = hintBottom + cardH / 2;
+    this.captionContainer.setPosition(CANVAS_WIDTH / 2, targetY - 6);
+    this.captionContainer.setAlpha(0);
+    this.tweens.add({
+      targets: this.captionContainer,
+      y: targetY,
+      alpha: 1,
+      duration: 180,
+      ease: 'Sine.easeOut'
+    });
+
     this.captionTimer = this.time.delayedCall(3000, () => {
       if (!this.captionContainer || !this.captionContainer.scene) return;
       this.tweens.add({
         targets: this.captionContainer,
         alpha: 0,
-        duration: 400,
+        duration: 380,
         ease: 'Sine.easeOut'
       });
     });
@@ -848,8 +945,13 @@ export default class HudScene extends Phaser.Scene {
 
     if (this.fsButton && this.scale) {
       const isFs = Boolean(this.scale.isFullscreen);
-      this.fsButton.txt.setText(isFs ? 'WIN' : 'FS');
-      this.fsButton.txt.setColor(isFs ? PALETTE.orange : PALETTE.white);
+      if (isFs !== this._lastFsState) {
+        this._lastFsState = isFs;
+        const accentHex = isFs ? PALETTE.orange : PALETTE.white;
+        this.fsButton.gfx.clear();
+        drawFullscreenIcon(this.fsButton.gfx, this.fsButton.x, this.fsButton.y, hexToInt(accentHex), isFs);
+        this.fsButton.box.setStrokeStyle(1.5, hexToInt(accentHex), 0.85);
+      }
     }
 
     const activeLayers = s.echoes ? s.echoes.length : 0;
@@ -873,8 +975,12 @@ export default class HudScene extends Phaser.Scene {
     }
 
     let prompt = '';
+    let tagLabel = 'TIP';
+    let accentHex = PALETTE.cyan;
     if (this.hintToggled || s.chapterRetries >= 3) {
       prompt = this.parsedLevel.hint;
+      tagLabel = 'HINT';
+      accentHex = PALETTE.orange;
     } else if (this.parsedLevel.id === 1 && !s.isWon && !this.coldOpen) {
       if (s.chapterNumber === 1) {
         prompt =
@@ -897,13 +1003,32 @@ export default class HudScene extends Phaser.Scene {
     }
 
     if (prompt) {
-      this.hintText.setText(prompt);
-      this.hintBg.width = Math.min(1160, Math.max(340, this.hintText.width + 36));
-      this.hintBg.setVisible(true);
-      this.hintText.setVisible(true);
+      const hintKey = `${tagLabel}|${prompt}`;
+      if (hintKey !== this._lastHintKey) {
+        this._lastHintKey = hintKey;
+        this.hintText.setText(prompt);
+        this.hintTagText.setText(tagLabel).setColor(accentHex);
+
+        const bodyW = Math.ceil(this.hintText.width);
+        const bodyH = Math.ceil(this.hintText.height);
+        const cardW = Math.min(580, Math.max(260, bodyW + 38));
+        const cardH = Math.max(48, bodyH + 34);
+        const leftX = -cardW / 2 + 16;
+
+        this.hintBg.setSize(cardW, cardH);
+        this.hintBg.setStrokeStyle(1.5, hexToInt(accentHex), 0.85);
+        this.hintAccentBar.setSize(4, cardH);
+        this.hintAccentBar.setPosition(-cardW / 2 + 2, 0);
+        this.hintAccentBar.setFillStyle(hexToInt(accentHex), 1);
+
+        this.hintTagText.setPosition(leftX, -cardH / 2 + 11);
+        this.hintText.setPosition(leftX, -cardH / 2 + 22 + bodyH / 2);
+        this.hintContainer.setPosition(CANVAS_WIDTH / 2, 48 + cardH / 2);
+      }
+      this.hintContainer.setVisible(true);
     } else {
-      this.hintBg.setVisible(false);
-      this.hintText.setVisible(false);
+      this._lastHintKey = '';
+      this.hintContainer.setVisible(false);
     }
   }
 
