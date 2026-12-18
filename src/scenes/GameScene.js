@@ -13,6 +13,7 @@ import { LEVELS } from '../core/levels.js';
 import { parseLevel } from '../core/LevelParser.js';
 import { ChapterManager } from '../core/ChapterManager.js';
 import { InputLog } from '../core/InputLog.js';
+import { evaluateMedals } from '../core/Medals.js';
 import { brightnessFor } from '../core/MusicData.js';
 import { rewindDurationSeconds } from '../core/RewindMath.js';
 import { LevelRenderer } from '../render/LevelRenderer.js';
@@ -404,8 +405,16 @@ export default class GameScene extends Phaser.Scene {
       markColdOpenDone();
     }
 
+    const medals = evaluateMedals({
+      parsedLevel: this.parsedLevel,
+      completedRecordings: this.chapterManager.completedRecordings,
+      chaptersUsed: res.chaptersUsed,
+      deathsInRun: this.chapterManager.totalDeaths,
+      retriesInRun: this.chapterManager.totalRetriesOrUndos
+    });
+
     musicEngine.stopForRewind();
-    recordLevelClear(this.parsedLevel.id, res.stars, res.chaptersUsed, LEVELS.length);
+    recordLevelClear(this.parsedLevel.id, res.stars, res.chaptersUsed, LEVELS.length, medals);
     audioSynth.play('exit');
     this.effects.playExit(cx, cy);
 
@@ -419,6 +428,7 @@ export default class GameScene extends Phaser.Scene {
         recordings: this.chapterManager.completedRecordings,
         chaptersUsed: res.chaptersUsed,
         stars: res.stars,
+        medals,
         coldOpenAutoAdvance: Boolean(coWin && coWin.action === 'auto_directors_cut')
       });
     });

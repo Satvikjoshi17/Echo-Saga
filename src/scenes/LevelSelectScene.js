@@ -163,13 +163,24 @@ export default class LevelSelectScene extends Phaser.Scene {
           .setOrigin(0.5)
           .setDepth(12);
 
+        const lvlMedals = this.saveData.medals?.[lvl.id];
+        const medalTag =
+          lvlMedals?.swift && lvlMedals?.flawless
+            ? ' • SWIFT+FLAWLESS'
+            : lvlMedals?.swift
+              ? ' • SWIFT'
+              : lvlMedals?.flawless
+                ? ' • FLAWLESS'
+                : '';
         const bestLabel =
-          typeof bestChap === 'number' ? `BEST: ${bestChap} CH` : lvl.chapterTitle.toUpperCase();
+          typeof bestChap === 'number'
+            ? `BEST: ${bestChap} CH${medalTag}`
+            : lvl.chapterTitle.toUpperCase();
         this.add
           .text(x, y + 46, bestLabel, {
             fontFamily: FONT_FAMILY,
-            fontSize: '9px',
-            color: PALETTE.cyan
+            fontSize: '8px',
+            color: lvlMedals?.flawless ? PALETTE.grassTop : PALETTE.cyan
           })
           .setOrigin(0.5)
           .setDepth(12);
