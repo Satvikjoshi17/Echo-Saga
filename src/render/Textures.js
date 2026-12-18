@@ -409,55 +409,60 @@ export function generateTextures(scene) {
 
   if (!scene.textures.exists('door_closed_tile')) {
     const g = scene.make.graphics({ x: 0, y: 0, add: false });
-    // Deep armored frame
-    g.fillStyle(bgDeep, 1);
+    // Dark recessed force-field chamber
+    g.fillStyle(0x070a22, 0.96);
     g.fillRect(6, 0, 28, TILE_SIZE);
-    // Warm amber energy barrier core
-    g.fillStyle(orange, 0.92);
-    g.fillRect(9, 2, 22, TILE_SIZE - 4);
-    // Diagonal dark-navy chevron lock bars
-    g.fillStyle(bgDeep, 0.92);
-    for (let y = -10; y < TILE_SIZE + 10; y += 12) {
-      g.fillTriangle(9, y, 31, y + 10, 31, y + 15);
-      g.fillTriangle(9, y, 31, y + 15, 9, y + 5);
-    }
-    // Glowing inner vertical laser seam + metallic side rails & rivets
-    g.fillStyle(white, 0.55);
-    g.fillRect(19, 2, 2, TILE_SIZE - 4);
+    // Warm amber energy field glow + vertical energy laser strings
+    g.fillStyle(orange, 0.28);
+    g.fillRect(10, 0, 20, TILE_SIZE);
+    g.fillStyle(orange, 0.95);
+    g.fillRect(12, 0, 3, TILE_SIZE);
+    g.fillRect(18.5, 0, 3, TILE_SIZE);
+    g.fillRect(25, 0, 3, TILE_SIZE);
+    // Bright incandescent plasma cores inside energy bars
+    g.fillStyle(white, 0.85);
+    g.fillRect(13, 0, 1, TILE_SIZE);
+    g.fillRect(19.5, 0, 1, TILE_SIZE);
+    g.fillRect(26, 0, 1, TILE_SIZE);
+    // Horizontal containment cross-locks & armored side rails
     g.fillStyle(bgMid, 1);
-    g.fillRect(5, 0, 4, TILE_SIZE);
-    g.fillRect(31, 0, 4, TILE_SIZE);
+    g.fillRect(4, 0, 5, TILE_SIZE);
+    g.fillRect(31, 0, 5, TILE_SIZE);
+    g.fillRect(8, 18, 24, 4);
+    g.fillStyle(0xc98a2b, 1);
+    g.fillRect(4, 2, 3, 4);
+    g.fillRect(33, 2, 3, 4);
+    g.fillRect(4, TILE_SIZE - 6, 3, 4);
+    g.fillRect(33, TILE_SIZE - 6, 3, 4);
     g.lineStyle(1.5, orange, 0.95);
-    g.strokeRect(6, 1, 28, TILE_SIZE - 2);
-    g.fillStyle(white, 0.9);
-    g.fillRect(6, 4, 2, 2);
-    g.fillRect(32, 4, 2, 2);
-    g.fillRect(6, TILE_SIZE - 6, 2, 2);
-    g.fillRect(32, TILE_SIZE - 6, 2, 2);
+    g.strokeRect(5, 0, 30, TILE_SIZE);
     g.generateTexture('door_closed_tile', TILE_SIZE, TILE_SIZE);
     g.destroy();
   }
 
   if (!scene.textures.exists('door_open_tile')) {
     const g = scene.make.graphics({ x: 0, y: 0, add: false });
-    // Holographic cyan side pylons + soft archway field
-    g.fillStyle(cyan, 0.1);
-    g.fillRect(9, 1, 22, TILE_SIZE - 2);
+    // Sleek cyan portal archway rails + delicate energy shimmer dots
+    g.fillStyle(cyan, 0.08);
+    g.fillRect(9, 0, 22, TILE_SIZE);
     g.fillStyle(cyan, 0.35);
-    g.fillRect(12, 4, 16, 1);
-    g.fillRect(12, 16, 16, 1);
-    g.fillRect(12, 28, 16, 1);
+    g.fillRect(10, 8, 4, 1);
+    g.fillRect(26, 8, 4, 1);
+    g.fillRect(10, 20, 4, 1);
+    g.fillRect(26, 20, 4, 1);
+    g.fillRect(10, 32, 4, 1);
+    g.fillRect(26, 32, 4, 1);
     g.fillStyle(bgMid, 0.95);
-    g.fillRect(5, 0, 4, TILE_SIZE);
-    g.fillRect(31, 0, 4, TILE_SIZE);
-    g.fillStyle(cyan, 0.85);
-    g.fillRect(8, 2, 2, TILE_SIZE - 4);
-    g.fillRect(30, 2, 2, TILE_SIZE - 4);
-    g.fillStyle(white, 0.8);
-    g.fillRect(6, 4, 2, 2);
-    g.fillRect(32, 4, 2, 2);
-    g.fillRect(6, TILE_SIZE - 6, 2, 2);
-    g.fillRect(32, TILE_SIZE - 6, 2, 2);
+    g.fillRect(4, 0, 4, TILE_SIZE);
+    g.fillRect(32, 0, 4, TILE_SIZE);
+    g.fillStyle(cyan, 0.9);
+    g.fillRect(8, 0, 2, TILE_SIZE);
+    g.fillRect(30, 0, 2, TILE_SIZE);
+    g.fillStyle(white, 0.85);
+    g.fillRect(5, 3, 2, 2);
+    g.fillRect(33, 3, 2, 2);
+    g.fillRect(5, TILE_SIZE - 5, 2, 2);
+    g.fillRect(33, TILE_SIZE - 5, 2, 2);
     g.generateTexture('door_open_tile', TILE_SIZE, TILE_SIZE);
     g.destroy();
   }
