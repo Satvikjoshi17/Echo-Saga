@@ -426,6 +426,7 @@ export default class GameScene extends Phaser.Scene {
         levelIndex: this.levelIndex,
         parsedLevel: this.parsedLevel,
         recordings: this.chapterManager.completedRecordings,
+        chapterInputLogs: this.chapterInputLogs.slice(),
         chaptersUsed: res.chaptersUsed,
         stars: res.stars,
         medals,
