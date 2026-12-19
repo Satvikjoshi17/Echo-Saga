@@ -63,7 +63,21 @@ export default class HudScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(10);
 
-    if (this.parsedLevel.echoPlatforms) {
+    if (this.parsedLevel.echoBounce) {
+      const pillX = this.levelNameText.x + this.levelNameText.width + 12 + 62;
+      this.add
+        .rectangle(pillX, 20, 124, 20, hexToInt(PALETTE.bgMid), 0.95)
+        .setStrokeStyle(1, 0xff5edb, 0.95)
+        .setDepth(9);
+      this.add
+        .text(pillX, 20, 'CHRONO-BOUNCE', {
+          fontFamily: FONT_FAMILY,
+          fontSize: '8px',
+          color: '#ff5edb'
+        })
+        .setOrigin(0.5)
+        .setDepth(10);
+    } else if (this.parsedLevel.echoPlatforms) {
       const pillX = this.levelNameText.x + this.levelNameText.width + 12 + 52;
       this.add
         .rectangle(pillX, 20, 104, 20, hexToInt(PALETTE.bgMid), 0.95)
