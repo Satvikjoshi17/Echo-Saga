@@ -77,18 +77,18 @@ export default class EndingScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(12);
 
-    // Compact 2-column per-level scorecard (fits all 12 Act I-III chapters cleanly)
+    // Compact 3-column per-level scorecard (fits all 15 Act I-IV chapters cleanly)
     const cardY = 374;
     this.add
-      .rectangle(cx, cardY, 980, 278, hexToInt(PALETTE.bgMid), 0.95)
+      .rectangle(cx, cardY, 1080, 278, hexToInt(PALETTE.bgMid), 0.95)
       .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.65)
       .setDepth(10);
 
     LEVELS.forEach((lvl, i) => {
-      const col = Math.floor(i / 6);
-      const row = i % 6;
-      const colX = col === 0 ? cx - 455 : cx + 35;
-      const y = cardY - 102 + row * 40;
+      const col = Math.floor(i / 5);
+      const row = i % 5;
+      const colX = cx - 505 + col * 350;
+      const y = cardY - 96 + row * 48;
       const st = Number(save.stars[lvl.id] || 0);
       const ch = save.bestChapters[lvl.id] ?? '-';
       const starsStr = '★'.repeat(st) + '☆'.repeat(3 - st);
@@ -96,38 +96,32 @@ export default class EndingScene extends Phaser.Scene {
       this.add
         .text(colX, y, `${String(lvl.id).padStart(2, '0')}. ${lvl.name.toUpperCase()}`, {
           fontFamily: FONT_FAMILY,
-          fontSize: '10px',
-          color: lvl.echoBounce ? '#ff5edb' : lvl.echoPlatforms ? PALETTE.cyan : PALETTE.white
+          fontSize: '9px',
+          color:
+            lvl.act === 4
+              ? '#9b7bff'
+              : lvl.echoBounce
+                ? '#ff5edb'
+                : lvl.echoPlatforms
+                  ? PALETTE.cyan
+                  : PALETTE.white
         })
         .setOrigin(0, 0.5)
         .setDepth(12);
 
       this.add
-        .text(colX + 275, y, `${ch}CH/${lvl.par}`, {
+        .text(colX + 215, y, `${ch}/${lvl.par}`, {
           fontFamily: FONT_FAMILY,
-          fontSize: '9px',
+          fontSize: '8px',
           color: PALETTE.cyan
         })
         .setOrigin(0.5, 0.5)
         .setDepth(12);
 
-      const m = save.medals?.[lvl.id];
-      if (m && (m.swift || m.flawless)) {
-        const mTxt = m.swift && m.flawless ? 'S+F' : m.swift ? 'S' : 'F';
-        this.add
-          .text(colX + 338, y, mTxt, {
-            fontFamily: FONT_FAMILY,
-            fontSize: '8px',
-            color: PALETTE.grassTop
-          })
-          .setOrigin(0.5, 0.5)
-          .setDepth(12);
-      }
-
       this.add
-        .text(colX + 425, y, starsStr, {
+        .text(colX + 318, y, starsStr, {
           fontFamily: FONT_FAMILY,
-          fontSize: '12px',
+          fontSize: '11px',
           color: st > 0 ? PALETTE.orange : '#50598a'
         })
         .setOrigin(1, 0.5)
