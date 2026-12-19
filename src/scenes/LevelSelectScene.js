@@ -106,11 +106,11 @@ export default class LevelSelectScene extends Phaser.Scene {
       .setOrigin(1, 0.5)
       .setDepth(12);
 
-    // Act I-III Legend strip aligned cleanly with 4x3 grid (64..1216)
+    // Act I-IV Legend strip aligned cleanly with 5x3 grid (52..1228)
     this.add
-      .text(64, 84, 'ACT I: CLOCKWORK (1-6)   •   ACT II: HARD-LIGHT (7-9)   •   ACT III: CHRONO-BOUNCE (10-12)', {
+      .text(52, 84, 'ACT I: CLOCKWORK (1-6)  •  ACT II: HARD-LIGHT (7-9)  •  ACT III: BOUNCE (10-12)  •  ACT IV: PHASE (13-15)', {
         fontFamily: FONT_FAMILY,
-        fontSize: '9px',
+        fontSize: '8px',
         color: PALETTE.white
       })
       .setOrigin(0, 0.5)
@@ -118,10 +118,10 @@ export default class LevelSelectScene extends Phaser.Scene {
       .setDepth(12);
 
     this.cards = [];
-    const cols = 4;
-    const cardW = 274;
-    const cardH = 128;
-    const gapX = 18;
+    const cols = 5;
+    const cardW = 224;
+    const cardH = 126;
+    const gapX = 14;
     const gapY = 20;
     const totalW = cols * cardW + (cols - 1) * gapX;
     const startX = cx - totalW / 2 + cardW / 2;
@@ -133,14 +133,15 @@ export default class LevelSelectScene extends Phaser.Scene {
       const y = 172 + row * (cardH + gapY);
 
       const unlocked = FEATURES.unlockAll || lvl.id <= this.saveData.unlocked;
-      const isAct3 = Boolean(lvl.echoBounce || lvl.act === 3);
-      const isAct2 = !isAct3 && Boolean(lvl.echoPlatforms || lvl.act === 2);
+      const isAct4 = Boolean(lvl.act === 4);
+      const isAct3 = !isAct4 && Boolean(lvl.echoBounce || lvl.act === 3);
+      const isAct2 = !isAct4 && !isAct3 && Boolean(lvl.echoPlatforms || lvl.act === 2);
       const stars = Number(this.saveData.stars[lvl.id] || 0);
       const bestChap = this.saveData.bestChapters[lvl.id];
 
-      const accentHex = isAct3 ? '#ff5edb' : isAct2 ? PALETTE.cyan : PALETTE.orange;
-      const cardFill = isAct3 ? 0x1e1142 : isAct2 ? 0x101c48 : hexToInt(PALETTE.bgMid);
-      const strokeAlpha = unlocked ? (isAct3 || isAct2 ? 0.9 : 0.65) : 0.28;
+      const accentHex = isAct4 ? '#9b7bff' : isAct3 ? '#ff5edb' : isAct2 ? PALETTE.cyan : PALETTE.orange;
+      const cardFill = isAct4 ? 0x19133d : isAct3 ? 0x1e1142 : isAct2 ? 0x101c48 : hexToInt(PALETTE.bgMid);
+      const strokeAlpha = unlocked ? (isAct4 || isAct3 || isAct2 ? 0.9 : 0.65) : 0.28;
 
       const bg = this.add
         .rectangle(x, y, cardW, cardH, cardFill, unlocked ? 0.95 : 0.72)
@@ -179,15 +180,15 @@ export default class LevelSelectScene extends Phaser.Scene {
         .setOrigin(0, 0.5)
         .setDepth(12);
 
-      // Top-right badge for Act II / Act III
-      if (isAct3 || isAct2) {
-        const badgeLabel = isAct3 ? 'BOUNCE' : 'HARD-LIGHT';
+      // Top-right badge for Act II / Act III / Act IV
+      if (isAct4 || isAct3 || isAct2) {
+        const badgeLabel = isAct4 ? 'PHASE' : isAct3 ? 'BOUNCE' : 'HARD-LIGHT';
         this.add
-          .rectangle(x + cardW / 2 - 52, y - cardH / 2 + 16, 86, 16, hexToInt(PALETTE.bgDeep), 0.95)
+          .rectangle(x + cardW / 2 - 46, y - cardH / 2 + 16, 76, 15, hexToInt(PALETTE.bgDeep), 0.95)
           .setStrokeStyle(1, hexToInt(accentHex), unlocked ? 0.9 : 0.4)
           .setDepth(11);
         this.add
-          .text(x + cardW / 2 - 52, y - cardH / 2 + 16, badgeLabel, {
+          .text(x + cardW / 2 - 46, y - cardH / 2 + 16, badgeLabel, {
             fontFamily: FONT_FAMILY,
             fontSize: '7px',
             color: unlocked ? accentHex : '#6e8ea8'
@@ -200,15 +201,15 @@ export default class LevelSelectScene extends Phaser.Scene {
       this.add
         .text(textLeft, y - 16, lvl.name.toUpperCase(), {
           fontFamily: FONT_FAMILY,
-          fontSize: '10px',
+          fontSize: '9px',
           color: unlocked ? PALETTE.white : '#6e76a8',
-          wordWrap: { width: 146 }
+          wordWrap: { width: 110 }
         })
         .setOrigin(0, 0.5)
         .setDepth(12);
 
       // Mini Blueprint preview on the right side of every card
-      this._drawMiniBlueprint(x + cardW / 2 - 54, y + 14, lvl, unlocked, isAct2 || isAct3);
+      this._drawMiniBlueprint(x + cardW / 2 - 52, y + 14, lvl, unlocked, isAct2 || isAct3 || isAct4);
 
       if (unlocked) {
         const starStr = '★'.repeat(stars) + '☆'.repeat(3 - stars);
@@ -321,7 +322,7 @@ export default class LevelSelectScene extends Phaser.Scene {
         this._refreshSelection();
       } else if (k === 'ArrowDown' || k === 's' || k === 'S') {
         if (this.selectedIdx < LEVELS.length) {
-          this.selectedIdx = this.selectedIdx + 4 < LEVELS.length ? this.selectedIdx + 4 : LEVELS.length;
+          this.selectedIdx = this.selectedIdx + 5 < LEVELS.length ? this.selectedIdx + 5 : LEVELS.length;
         } else {
           this.selectedIdx = 0;
         }
@@ -330,8 +331,8 @@ export default class LevelSelectScene extends Phaser.Scene {
       } else if (k === 'ArrowUp' || k === 'w' || k === 'W') {
         if (this.selectedIdx === LEVELS.length) {
           this.selectedIdx = Math.max(0, LEVELS.length - 3);
-        } else if (this.selectedIdx >= 4) {
-          this.selectedIdx -= 4;
+        } else if (this.selectedIdx >= 5) {
+          this.selectedIdx -= 5;
         } else {
           this.selectedIdx = LEVELS.length;
         }
