@@ -613,6 +613,10 @@ export default class GameScene extends Phaser.Scene {
           this.actorSprites.triggerSquash(0.8, 1.25);
           this.effects.playDust(heroX, footY, 4);
           audioSynth.play('jump');
+        } else if (sim.bouncedOnEcho) {
+          this.actorSprites.triggerSquash(0.76, 1.32);
+          this.effects.playEchoLandBurst(heroX, footY, '#ff5edb');
+          audioSynth.playEchoLand();
         } else if (sim.landedOnEcho) {
           const rideColor = ECHO_COLORS[sim.ridingEchoIndex % ECHO_COLORS.length];
           const landX = sim.hero.x + PHYSICS.playerBox.w / 2;

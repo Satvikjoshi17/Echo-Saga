@@ -381,5 +381,131 @@ export const LEVELS = [
       'Chapter III: wait ~2.5s at spawn, then jump onto the alcove and press timed pad 1 (opens Door B for 2.0s right as the runner arrives), commit.',
       'Chapter IV: run under the alcove, vault across Echo 1, dash through Door A and timed Door B into the Exit.'
     ]
+  },
+  {
+    id: 10,
+    act: 3,
+    echoPlatforms: true,
+    echoBounce: true,
+    name: 'Springboard',
+    chapterTitle: 'Act III: Chrono-Bounce',
+    par: 2,
+    loopSeconds: 14,
+    intro: 'Hold JUMP as you land on an echo to trigger a Chrono-Bounce and launch 5 tiles high!',
+    hint: 'Chapter I: walk to the middle beneath the sky ledge and press ENTER. Chapter II: jump onto Echo 1 while holding JUMP!',
+    doors: {},
+    padSeconds: 0,
+    rows: [
+      '################################',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#...........................E..#',
+      '#.................##############',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#.P............................#',
+      '################################',
+      '################################'
+    ],
+    intendedSolution: [
+      'Chapter I: run to col 13 beneath the left edge of the sky ledge, commit.',
+      'Chapter II: run right, jump onto Echo 1 while holding JUMP to Chrono-Bounce onto the 5-tile-high ledge, then walk to Exit.'
+    ]
+  },
+  {
+    id: 11,
+    act: 3,
+    echoPlatforms: true,
+    echoBounce: true,
+    name: 'Twin Vaults',
+    chapterTitle: 'Act III: Resonance',
+    par: 3,
+    loopSeconds: 16,
+    intro: 'Unite plate-holding echoes with a Chrono-Bounce launch to breach the sealed sky vault.',
+    hint: 'Echo 1 holds plate a. Echo 2 waits at col 13 as a springboard. Chapter III: hold JUMP onto Echo 2 and pass Door A!',
+    doors: {
+      A: {
+        requires: ['a'],
+        logic: 'all'
+      }
+    },
+    padSeconds: 0,
+    rows: [
+      '################################',
+      '#......................#.......#',
+      '#......................#.......#',
+      '#......................#.......#',
+      '#......................#.......#',
+      '#......................#.......#',
+      '#......................#.......#',
+      '#......................A.......#',
+      '#......................A.......#',
+      '#......................A.......#',
+      '#......................A....E..#',
+      '#................###############',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#.P....a.......................#',
+      '################################',
+      '################################'
+    ],
+    intendedSolution: [
+      'Chapter I: stand on plate a (opens Door A), commit.',
+      'Chapter II: run to col 13 below the sky ledge, commit.',
+      'Chapter III: run right, hold JUMP onto Echo 2 to Chrono-Bounce onto the sky ledge, pass Door A, and exit.'
+    ]
+  },
+  {
+    id: 12,
+    act: 3,
+    echoPlatforms: true,
+    echoBounce: true,
+    name: 'Chrono Apex',
+    chapterTitle: 'Act III Finale',
+    par: 3,
+    loopSeconds: 18,
+    intro: 'Time the chrono pad, set your springboard, and soar through the final gate before it seals.',
+    hint: 'Echo 1 waits ~2s then steps on timed pad 1. Echo 2 stands at col 13. Chapter III: Chrono-Bounce up and dash through Door B!',
+    doors: {
+      B: {
+        requires: ['1'],
+        logic: 'all'
+      }
+    },
+    padSeconds: 2.5,
+    rows: [
+      '################################',
+      '#......................#.......#',
+      '#......................#.......#',
+      '#......................#.......#',
+      '#......................#.......#',
+      '#......................#.......#',
+      '#......................#.......#',
+      '#......................B.......#',
+      '#......................B.......#',
+      '#......................B.......#',
+      '#......................B....E..#',
+      '#................###############',
+      '#..............................#',
+      '#..............................#',
+      '#..............................#',
+      '#.P.....1......................#',
+      '################################',
+      '################################'
+    ],
+    intendedSolution: [
+      'Chapter I: wait ~2.0s at spawn, then run onto timed pad 1 (opens Door B for 2.5s as the runner arrives), commit.',
+      'Chapter II: run to col 13 beneath the sky ledge, commit.',
+      'Chapter III: run right, hold JUMP onto Echo 2 to Chrono-Bounce onto the apex ledge, dash through Door B into Exit.'
+    ]
   }
 ];

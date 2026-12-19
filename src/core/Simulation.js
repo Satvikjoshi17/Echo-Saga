@@ -260,6 +260,7 @@ export class Simulation {
     ev.jumped = false;
     ev.landed = false;
     ev.landedOnEcho = false;
+    ev.bouncedOnEcho = false;
     ev.carriedByEcho = false;
     ev.platesTurnedOn = false;
     ev.platesTurnedOff = false;
@@ -267,6 +268,7 @@ export class Simulation {
     ev.doorsOpened = false;
     ev.doorsClosed = false;
     this.landedOnEcho = false;
+    this.bouncedOnEcho = false;
     this.carriedByEcho = false;
   }
 
@@ -582,8 +584,16 @@ export class Simulation {
 
       if (nextRiding >= 0) {
         hero.y = bestY - h;
-        hero.vy = 0;
-        hero.grounded = true;
+        if (this.level.echoBounce && heldJump) {
+          hero.vy = -940;
+          hero.grounded = false;
+          nextRiding = -1;
+          this.bouncedOnEcho = true;
+          this.lastTickEvents.bouncedOnEcho = true;
+        } else {
+          hero.vy = 0;
+          hero.grounded = true;
+        }
       }
     }
 

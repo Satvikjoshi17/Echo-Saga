@@ -77,43 +77,35 @@ export default class EndingScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(12);
 
-    // Compact per-level scorecard (fits all 9 Act I + Act II chapters cleanly)
+    // Compact 2-column per-level scorecard (fits all 12 Act I-III chapters cleanly)
     const cardY = 374;
     this.add
-      .rectangle(cx, cardY, 860, 278, hexToInt(PALETTE.bgMid), 0.95)
+      .rectangle(cx, cardY, 980, 278, hexToInt(PALETTE.bgMid), 0.95)
       .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.65)
       .setDepth(10);
 
     LEVELS.forEach((lvl, i) => {
-      const y = cardY - 108 + i * 27;
+      const col = Math.floor(i / 6);
+      const row = i % 6;
+      const colX = col === 0 ? cx - 455 : cx + 35;
+      const y = cardY - 102 + row * 40;
       const st = Number(save.stars[lvl.id] || 0);
       const ch = save.bestChapters[lvl.id] ?? '-';
       const starsStr = '★'.repeat(st) + '☆'.repeat(3 - st);
 
       this.add
-        .text(cx - 390, y, `${lvl.id}. ${lvl.name.toUpperCase()}`, {
+        .text(colX, y, `${String(lvl.id).padStart(2, '0')}. ${lvl.name.toUpperCase()}`, {
           fontFamily: FONT_FAMILY,
-          fontSize: '11px',
-          color: lvl.echoPlatforms ? PALETTE.cyan : PALETTE.white
+          fontSize: '10px',
+          color: lvl.echoBounce ? '#ff5edb' : lvl.echoPlatforms ? PALETTE.cyan : PALETTE.white
         })
         .setOrigin(0, 0.5)
         .setDepth(12);
 
-      if (lvl.echoPlatforms) {
-        this.add
-          .text(cx + 8, y, 'HARD-LIGHT', {
-            fontFamily: FONT_FAMILY,
-            fontSize: '8px',
-            color: PALETTE.cyan
-          })
-          .setOrigin(0.5, 0.5)
-          .setDepth(12);
-      }
-
       this.add
-        .text(cx + 185, y, `${ch} CH (PAR ${lvl.par})`, {
+        .text(colX + 275, y, `${ch}CH/${lvl.par}`, {
           fontFamily: FONT_FAMILY,
-          fontSize: '10px',
+          fontSize: '9px',
           color: PALETTE.cyan
         })
         .setOrigin(0.5, 0.5)
@@ -123,9 +115,9 @@ export default class EndingScene extends Phaser.Scene {
       if (m && (m.swift || m.flawless)) {
         const mTxt = m.swift && m.flawless ? 'S+F' : m.swift ? 'S' : 'F';
         this.add
-          .text(cx + 286, y, mTxt, {
+          .text(colX + 338, y, mTxt, {
             fontFamily: FONT_FAMILY,
-            fontSize: '9px',
+            fontSize: '8px',
             color: PALETTE.grassTop
           })
           .setOrigin(0.5, 0.5)
@@ -133,9 +125,9 @@ export default class EndingScene extends Phaser.Scene {
       }
 
       this.add
-        .text(cx + 390, y, starsStr, {
+        .text(colX + 425, y, starsStr, {
           fontFamily: FONT_FAMILY,
-          fontSize: '13px',
+          fontSize: '12px',
           color: st > 0 ? PALETTE.orange : '#50598a'
         })
         .setOrigin(1, 0.5)

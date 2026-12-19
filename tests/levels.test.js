@@ -79,9 +79,9 @@ function walkToPlateAndCommit(mgr, plateIdx, maxTicks = 500, jumpMode = 'none') 
 }
 
 test('(h) all 9 levels parse and validate with exact 18x32 grids', () => {
-  assert.equal(LEVELS.length, 9);
+  assert.equal(LEVELS.length, 12);
   const parsed = validateAllLevels(LEVELS);
-  assert.equal(parsed.length, 9);
+  assert.equal(parsed.length, 12);
 
   for (const lvl of parsed) {
     assert.equal(lvl.rows.length, GRID_ROWS);
