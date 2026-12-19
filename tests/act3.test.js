@@ -12,7 +12,7 @@ function inp({ left = false, right = false, pressJump = false, holdJump = false,
 }
 
 test('Act III Levels 10-12 parse cleanly with echoBounce=true', () => {
-  assert.equal(LEVELS.length, 12);
+  assert.equal(LEVELS.length, 15);
   for (let i = 9; i < 12; i++) {
     const parsed = parseLevel(LEVELS[i]);
     assert.equal(parsed.act, 3);

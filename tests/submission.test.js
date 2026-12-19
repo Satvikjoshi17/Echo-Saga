@@ -33,5 +33,5 @@ test('Submission pack assets, configs, and OG metadata exist and are valid', () 
   assert.equal(flags.backdrops, true);
   assert.equal(flags.directorsCut, true);
   assert.equal(flags.sagaCode, true);
-  assert.equal(LEVELS.length, 12);
+  assert.equal(LEVELS.length, 15);
 });

@@ -183,6 +183,7 @@ export function parseLevel(levelData) {
     doorsList.push({
       letter,
       logic: spec.logic || 'all',
+      inverted: Boolean(spec.inverted),
       requires: [...spec.requires],
       triggerRefs,
       tiles

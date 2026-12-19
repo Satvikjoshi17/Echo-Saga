@@ -507,5 +507,151 @@ export const LEVELS = [
       'Chapter II: run to col 13 beneath the sky ledge, commit.',
       'Chapter III: run right, hold JUMP onto Echo 2 to Chrono-Bounce onto the apex ledge, dash through Door B into Exit.'
     ]
+  },
+  {
+    id: 13,
+    act: 4,
+    echoPlatforms: true,
+    echoBounce: true,
+    name: 'Phase Gate',
+    chapterTitle: 'Act IV: Phase-Shift',
+    par: 2,
+    loopSeconds: 14,
+    intro: 'Phase Gates start OPEN and slam SHUT when triggered. Cross Gate A before your echo seals it!',
+    hint: 'Chapter I: wait ~2.5s at spawn, then step on plate a. Chapter II: rush past Gate A early, then wait for Gate B to open!',
+    doors: {
+      A: {
+        requires: ['a'],
+        logic: 'all',
+        inverted: true
+      },
+      B: {
+        requires: ['a'],
+        logic: 'all'
+      }
+    },
+    padSeconds: 0,
+    rows: [
+      '################################',
+      '#................#.....#.......#',
+      '#................#.....#.......#',
+      '#................#.....#.......#',
+      '#................#.....#.......#',
+      '#................#.....#.......#',
+      '#................#.....#.......#',
+      '#................#.....#.......#',
+      '#................#.....#.......#',
+      '#................#.....#.......#',
+      '#................#.....#.......#',
+      '#................#.....#.......#',
+      '#................A.....B.......#',
+      '#................A.....B.......#',
+      '#................A.....B.......#',
+      '#.P....a.........A.....B....E..#',
+      '################################',
+      '################################'
+    ],
+    intendedSolution: [
+      'Chapter I: wait ~2.5s at spawn, then step onto plate a (seals Phase Gate A and opens Gate B), commit.',
+      'Chapter II: run right immediately past open Gate A, pause before Gate B until Echo 1 hits plate a, then walk to Exit.'
+    ]
+  },
+  {
+    id: 14,
+    act: 4,
+    echoPlatforms: true,
+    echoBounce: true,
+    name: 'Chrono Lock',
+    chapterTitle: 'Act IV: Inversion',
+    par: 3,
+    loopSeconds: 16,
+    intro: 'Cross the Phase Gate before it seals, then Chrono-Bounce up to the upper vault.',
+    hint: 'Echo 1 waits ~2.5s then steps on plate a. Echo 2 stands at col 18. Chapter III: pass Gate A early and bounce onto the sky ledge!',
+    doors: {
+      A: {
+        requires: ['a'],
+        logic: 'all',
+        inverted: true
+      },
+      B: {
+        requires: ['a'],
+        logic: 'all'
+      }
+    },
+    padSeconds: 0,
+    rows: [
+      '################################',
+      '#.............#........#.......#',
+      '#.............#........#.......#',
+      '#.............#........#.......#',
+      '#.............#........#.......#',
+      '#.............#........#.......#',
+      '#.............#........#.......#',
+      '#.............#........B.......#',
+      '#.............#........B.......#',
+      '#.............#........B.......#',
+      '#.............#........B....E..#',
+      '#.............#...##############',
+      '#.............A................#',
+      '#.............A................#',
+      '#.............A................#',
+      '#.P....a......A................#',
+      '################################',
+      '################################'
+    ],
+    intendedSolution: [
+      'Chapter I: wait ~2.5s then step on plate a (seals A, opens B), commit.',
+      'Chapter II: run right past open Gate A to col 17, commit as springboard.',
+      'Chapter III: rush past Gate A, hold JUMP onto Echo 2 to Chrono-Bounce up to row 11, pass open Gate B, and exit.'
+    ]
+  },
+  {
+    id: 15,
+    act: 4,
+    echoPlatforms: true,
+    echoBounce: true,
+    name: 'The Grand Paradox',
+    chapterTitle: 'Final Paradox',
+    par: 3,
+    loopSeconds: 18,
+    intro: 'One timed pad governs both Phase Gate A and Sky Gate B. Master time itself for the finale.',
+    hint: 'Echo 1 waits ~2.5s then hits timed pad 1 (2.5s). Echo 2 waits at col 17. Chapter III: cross A early, then bounce through B!',
+    doors: {
+      A: {
+        requires: ['1'],
+        logic: 'all',
+        inverted: true
+      },
+      B: {
+        requires: ['1'],
+        logic: 'all'
+      }
+    },
+    padSeconds: 2.5,
+    rows: [
+      '################################',
+      '#.............#........#.......#',
+      '#.............#........#.......#',
+      '#.............#........#.......#',
+      '#.............#........#.......#',
+      '#.............#........#.......#',
+      '#.............#........#.......#',
+      '#.............#........B.......#',
+      '#.............#........B.......#',
+      '#.............#........B.......#',
+      '#.............#........B....E..#',
+      '#.............#...##############',
+      '#.............A................#',
+      '#.............A................#',
+      '#.............A................#',
+      '#.P.....1.....A................#',
+      '################################',
+      '################################'
+    ],
+    intendedSolution: [
+      'Chapter I: wait ~2.5s at spawn, then step onto timed pad 1 (2.5s window), commit.',
+      'Chapter II: run past open Gate A to col 17, commit as springboard.',
+      'Chapter III: rush past open Gate A, Chrono-Bounce off Echo 2 up to row 11, dash through timed Gate B into Exit.'
+    ]
   }
 ];

@@ -104,6 +104,10 @@ export function evaluateWorldTriggersAndDoors(
       }
     }
 
+    if (door.inverted) {
+      logicallyOpen = logicallyOpen === 1 ? 0 : 1;
+    }
+
     doorLogicallyOpen[d] = logicallyOpen;
 
     let open = logicallyOpen;
