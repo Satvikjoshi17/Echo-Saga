@@ -200,6 +200,7 @@ export function parseLevel(levelData) {
     id,
     act: levelData.act || 1,
     echoPlatforms: Boolean(levelData.echoPlatforms),
+    echoBounce: Boolean(levelData.echoBounce),
     name,
     chapterTitle: levelData.chapterTitle || '',
     par,

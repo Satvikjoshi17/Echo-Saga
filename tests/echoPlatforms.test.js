@@ -126,9 +126,9 @@ function runLevel7Bot() {
 }
 
 test('1. Validation: all 9 levels parse, Levels 1-6 echoPlatforms=false, Levels 7-9 echoPlatforms=true, Level 7 empty doors', () => {
-  assert.equal(LEVELS.length, 9);
+  assert.equal(LEVELS.length, 12);
   const parsed = validateAllLevels(LEVELS);
-  assert.equal(parsed.length, 9);
+  assert.equal(parsed.length, 12);
 
   for (let i = 0; i < 6; i++) {
     assert.equal(parsed[i].act, 1);
