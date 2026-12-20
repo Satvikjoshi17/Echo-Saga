@@ -9,6 +9,7 @@ import { LEVELS } from '../core/levels.js';
 import { parseLevel } from '../core/LevelParser.js';
 import { validateAllLevels } from '../core/LevelParser.js';
 import { extractSagaCodeFromLocation, tryDecodeSagaCode, reconstructChallengePlayback } from '../core/SagaCode.js';
+import { extractCustomCodeFromLocation, decodeCustomLevel } from '../core/CustomLevel.js';
 
 function hexToInt(hex) {
   return Number.parseInt(hex.slice(1), 16);
@@ -185,6 +186,15 @@ export default class BootScene extends Phaser.Scene {
             return;
           }
         }
+      }
+    }
+
+    if (typeof window !== 'undefined' && window.location) {
+      const customCode = extractCustomCodeFromLocation(window.location);
+      const customLevel = customCode ? decodeCustomLevel(customCode) : null;
+      if (customLevel) {
+        this.scene.start('GameScene', { customLevel });
+        return;
       }
     }
 

@@ -47,6 +47,7 @@ export default class GameScene extends Phaser.Scene {
 
   init(data) {
     this.levelIndex = typeof data?.levelIndex === 'number' ? data.levelIndex : 0;
+    this.customLevel = data?.customLevel || null;
     this.coldOpenMode = Boolean(data?.coldOpen);
     this.showChapterCard = Boolean(data?.showChapterCard);
   }
@@ -54,7 +55,7 @@ export default class GameScene extends Phaser.Scene {
   create() {
     this.cameras.main.setBackgroundColor(PALETTE.bgDeep);
 
-    const rawLevel = LEVELS[this.levelIndex] || LEVELS[0];
+    const rawLevel = this.customLevel || LEVELS[this.levelIndex] || LEVELS[0];
     this.parsedLevel = parseLevel(rawLevel);
     const save = loadSaveData();
 
