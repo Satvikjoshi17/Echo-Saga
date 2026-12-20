@@ -136,6 +136,10 @@ export default class TitleScene extends Phaser.Scene {
         action: () => this.scene.start('LevelSelectScene')
       },
       {
+        label: 'LEVEL FORGE',
+        action: () => this.scene.start('LevelForgeScene')
+      },
+      {
         label: 'HOW TO PLAY',
         action: () => this.scene.start('HowToPlayScene')
       },
@@ -148,18 +152,18 @@ export default class TitleScene extends Phaser.Scene {
     this.selectedIdx = 0;
     this.menuItems = [];
 
-    const startY = 304;
-    const gapY = 55;
+    const startY = 286;
+    const gapY = 48;
 
     menuSpecs.forEach((spec, idx) => {
       const y = startY + idx * gapY;
       const box = this.add
-        .rectangle(cx, y, 396, 44, hexToInt(PALETTE.bgMid), 0.94)
+        .rectangle(cx, y, 396, 40, hexToInt(PALETTE.bgMid), 0.94)
         .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.65)
         .setDepth(20)
         .setInteractive({ useHandCursor: true });
       const bar = this.add
-        .rectangle(cx - 196, y, 5, 44, hexToInt(PALETTE.cyan), 0.65)
+        .rectangle(cx - 196, y, 5, 40, hexToInt(PALETTE.cyan), 0.65)
         .setDepth(21);
 
       const initialText = typeof spec.label === 'function' ? spec.label() : spec.label;

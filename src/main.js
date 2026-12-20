@@ -12,6 +12,7 @@ import HudScene from './scenes/HudScene.js';
 import PauseScene from './scenes/PauseScene.js';
 import ReplayScene from './scenes/ReplayScene.js';
 import EndingScene from './scenes/EndingScene.js';
+import { LevelForgeScene } from './scenes/LevelForgeScene.js';
 
 function detectRendererType() {
   if (typeof document === 'undefined') return Phaser.CANVAS;
@@ -60,7 +61,8 @@ const config = {
     HudScene,
     PauseScene,
     ReplayScene,
-    EndingScene
+    EndingScene,
+    LevelForgeScene
   ]
 };
 
