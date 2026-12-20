@@ -140,6 +140,11 @@ export default class TitleScene extends Phaser.Scene {
         action: () => this.scene.start('LevelForgeScene')
       },
       {
+        label: 'CHRONO RIFT  *',
+        accent: '#ff5edb',
+        action: () => this.scene.start('ChronoRiftScene')
+      },
+      {
         label: 'HOW TO PLAY',
         action: () => this.scene.start('HowToPlayScene')
       },
@@ -152,18 +157,19 @@ export default class TitleScene extends Phaser.Scene {
     this.selectedIdx = 0;
     this.menuItems = [];
 
-    const startY = 286;
-    const gapY = 48;
+    const startY = 266;
+    const gapY = 46;
 
     menuSpecs.forEach((spec, idx) => {
       const y = startY + idx * gapY;
+      const baseColor = spec.accent || PALETTE.cyan;
       const box = this.add
-        .rectangle(cx, y, 396, 40, hexToInt(PALETTE.bgMid), 0.94)
-        .setStrokeStyle(2, hexToInt(PALETTE.cyan), 0.65)
+        .rectangle(cx, y, 396, 38, hexToInt(PALETTE.bgMid), 0.94)
+        .setStrokeStyle(2, hexToInt(baseColor), 0.72)
         .setDepth(20)
         .setInteractive({ useHandCursor: true });
       const bar = this.add
-        .rectangle(cx - 196, y, 5, 40, hexToInt(PALETTE.cyan), 0.65)
+        .rectangle(cx - 196, y, 5, 38, hexToInt(baseColor), 0.78)
         .setDepth(21);
 
       const initialText = typeof spec.label === 'function' ? spec.label() : spec.label;
@@ -489,20 +495,23 @@ export default class TitleScene extends Phaser.Scene {
       audioSynth.play('ui_click');
       this._maybeStartAmbient();
     }
-    const soundItem = this.menuItems[3];
-    soundItem.txt.setText(soundItem.spec.label());
+    const soundItem = this.menuItems.find((m) => typeof m.spec.label === 'function');
+    if (soundItem) {
+      soundItem.txt.setText(soundItem.spec.label());
+    }
   }
 
   _refreshSelection() {
     for (let i = 0; i < this.menuItems.length; i++) {
       const item = this.menuItems[i];
       const active = i === this.selectedIdx;
-      item.box.setStrokeStyle(2, hexToInt(active ? PALETTE.orange : PALETTE.cyan), active ? 1 : 0.55);
+      const idleColor = item.spec.accent || PALETTE.cyan;
+      item.box.setStrokeStyle(2, hexToInt(active ? PALETTE.orange : idleColor), active ? 1 : 0.65);
       item.box.setFillStyle(hexToInt(active ? PALETTE.stone : PALETTE.bgMid), 0.95);
       if (item.bar) {
-        item.bar.setFillStyle(hexToInt(active ? PALETTE.orange : PALETTE.cyan), active ? 1 : 0.45);
+        item.bar.setFillStyle(hexToInt(active ? PALETTE.orange : idleColor), active ? 1 : 0.55);
       }
-      item.txt.setColor(active ? PALETTE.orange : PALETTE.white);
+      item.txt.setColor(active ? PALETTE.orange : item.spec.accent || PALETTE.white);
     }
   }
 
