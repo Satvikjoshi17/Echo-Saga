@@ -13,6 +13,7 @@ import PauseScene from './scenes/PauseScene.js';
 import ReplayScene from './scenes/ReplayScene.js';
 import EndingScene from './scenes/EndingScene.js';
 import { LevelForgeScene } from './scenes/LevelForgeScene.js';
+import ChronoRiftScene from './scenes/ChronoRiftScene.js';
 
 function detectRendererType() {
   if (typeof document === 'undefined') return Phaser.CANVAS;
@@ -62,7 +63,8 @@ const config = {
     PauseScene,
     ReplayScene,
     EndingScene,
-    LevelForgeScene
+    LevelForgeScene,
+    ChronoRiftScene
   ]
 };
 
